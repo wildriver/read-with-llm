@@ -1,0 +1,163 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  FileText,
+  Highlighter,
+  Trash2,
+} from 'lucide-react';
+import type { Thread } from '../types';
+
+export interface ThreadListBarProps {
+  activeThread: Thread | null;
+  documentThread: Thread | null;
+  selectionThreads: Thread[];
+  onSelectDocumentThread: () => void;
+  onSwitchThread: (threadId: string) => void;
+  onDeleteThread: (threadId: string) => void;
+}
+
+export const ThreadListBar: React.FC<ThreadListBarProps> = ({
+  activeThread,
+  documentThread,
+  selectionThreads,
+  onSelectDocumentThread,
+  onSwitchThread,
+  onDeleteThread,
+}) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, [menuOpen]);
+
+  const isDocumentActive = activeThread?.scope.kind === 'document';
+  const isSelectionActive = activeThread?.scope.kind === 'selection';
+  const docMsgCount = documentThread?.messages.length ?? 0;
+
+  return (
+    <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-stone-200/90 bg-white/95 px-3">
+      <div className="flex min-w-0 items-center gap-1.5">
+        {/* Always 1-click return to Document-wide Chat */}
+        <button
+          type="button"
+          onClick={onSelectDocumentThread}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            isDocumentActive
+              ? 'bg-stone-900 text-white shadow-2xs'
+              : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          <span>文書全体に質問</span>
+          {docMsgCount > 0 && (
+            <span
+              className={`rounded-full px-1.5 py-0.25 text-[10px] font-semibold ${
+                isDocumentActive
+                  ? 'bg-white/20 text-white'
+                  : 'bg-stone-200/80 text-stone-600'
+              }`}
+            >
+              {docMsgCount}
+            </span>
+          )}
+        </button>
+
+        {/* Selection Deep-dive Threads Dropdown */}
+        <div ref={dropdownRef} className="relative min-w-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            disabled={selectionThreads.length === 0}
+            className={`inline-flex max-w-[230px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-45 ${
+              isSelectionActive
+                ? 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200/90'
+                : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+            }`}
+          >
+            <Highlighter className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+            <span className="truncate">
+              {isSelectionActive && activeThread
+                ? activeThread.title
+                : `選択解説 (${selectionThreads.length})`}
+            </span>
+            {selectionThreads.length > 0 && (
+              <>
+                {isSelectionActive && (
+                  <span className="shrink-0 rounded-full bg-indigo-100 px-1.5 py-0.25 text-[10px] font-semibold text-indigo-700">
+                    {selectionThreads.length}
+                  </span>
+                )}
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+              </>
+            )}
+          </button>
+
+          {menuOpen && selectionThreads.length > 0 && (
+            <div className="absolute left-0 top-full z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xl">
+              <div className="border-b border-stone-100 bg-stone-50/80 px-3 py-2 text-[11px] font-semibold text-stone-500">
+                選択箇所の解説スレッド ({selectionThreads.length})
+              </div>
+              <div className="max-h-72 overflow-y-auto py-1">
+                {selectionThreads.map((t) => {
+                  const isCurrent = t.id === activeThread?.id;
+                  const page = t.scope.kind === 'selection' ? t.scope.page : null;
+                  return (
+                    <div
+                      key={t.id}
+                      className={`group flex items-center gap-1 px-2 py-1 ${
+                        isCurrent ? 'bg-indigo-50/70' : 'hover:bg-stone-50'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSwitchThread(t.id);
+                          setMenuOpen(false);
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left"
+                      >
+                        {page !== null && (
+                          <span className="shrink-0 rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
+                            p.{page}
+                          </span>
+                        )}
+                        <span
+                          className={`truncate text-xs ${
+                            isCurrent
+                              ? 'font-semibold text-indigo-900'
+                              : 'font-medium text-stone-700'
+                          }`}
+                        >
+                          {t.title}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteThread(t.id);
+                        }}
+                        className="shrink-0 rounded-md p-1.5 text-stone-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+                        title="この解説スレッドを削除"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
