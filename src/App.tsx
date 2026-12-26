@@ -166,6 +166,7 @@ export const App: React.FC = () => {
         }
         rightPane={
           <ChatPane
+            fileName={pdf.fileName ?? ""}
             hasDocument={Boolean(pdf.documentId)}
             activeThread={chat.activeThread}
             documentThread={chat.documentThread}

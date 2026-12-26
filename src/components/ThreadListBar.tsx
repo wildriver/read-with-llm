@@ -1,6 +1,8 @@
+import { downloadThread } from '../lib/exportThread';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Download,
   FileText,
   Highlighter,
   Scan,
@@ -9,6 +11,7 @@ import {
 import type { Thread } from '../types';
 
 export interface ThreadListBarProps {
+  fileName: string;
   activeThread: Thread | null;
   documentThread: Thread | null;
   selectionThreads: Thread[];
@@ -18,6 +21,7 @@ export interface ThreadListBarProps {
 }
 
 export const ThreadListBar: React.FC<ThreadListBarProps> = ({
+  fileName,
   activeThread,
   documentThread,
   selectionThreads,
@@ -174,6 +178,16 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
           )}
         </div>
       </div>
+      <button
+        type="button"
+        title="この会話をMarkdown形式で保存"
+        aria-label="この会話をMarkdown形式で保存"
+        disabled={!activeThread?.messages.length || activeThread.messages.some(m => m.status === 'streaming')}
+        onClick={() => activeThread && downloadThread(activeThread, fileName)}
+        className="shrink-0 rounded-lg p-2 text-stone-600 hover:bg-stone-100 disabled:opacity-35"
+      >
+        <Download className="h-4 w-4" />
+      </button>
     </div>
   );
 };

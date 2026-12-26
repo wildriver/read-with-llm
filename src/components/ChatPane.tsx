@@ -23,6 +23,7 @@ import { ThreadListBar } from './ThreadListBar';
 
 export interface ChatPaneProps {
   hasDocument: boolean;
+  fileName: string;
   activeThread: Thread | null;
   documentThread: Thread | null;
   selectionThreads: Thread[];
@@ -68,6 +69,7 @@ const DOCUMENT_STARTER_PROMPTS = [
 
 export const ChatPane: React.FC<ChatPaneProps> = ({
   hasDocument,
+  fileName,
   activeThread,
   documentThread,
   selectionThreads,
@@ -287,6 +289,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
   return (
     <div className="flex h-full min-h-0 flex-col bg-stone-50/95">
       <ThreadListBar
+        fileName={fileName}
         activeThread={activeThread}
         documentThread={documentThread}
         selectionThreads={selectionThreads}
