@@ -41,6 +41,7 @@ export type { SseMessage, ChatDelta, DoneEvent, ReasoningSplitterOptions } from 
 export { parseCitationTokens, citedSourceIds } from './citations';
 export type { CitationToken } from './citations';
 export {
+  estimateTextTokens,
   estimateMaxContextChars,
   contextCharBudget,
   buildChatMessages,

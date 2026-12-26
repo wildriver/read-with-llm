@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChatRequest, Citation } from '../src/types/index';
 import { parseCitationTokens } from '../src/lib/llm/citations';
 import { pickDefaultModels } from '../src/lib/llm/client';
-import { buildChatMessages, contextCharBudget, effectiveMaxTokens, estimateMaxContextChars, NOT_FOUND_PHRASE, stripReasoning } from '../src/lib/llm/prompts';
+import { buildChatMessages, contextCharBudget, effectiveMaxTokens, estimateMaxContextChars, estimateTextTokens, NOT_FOUND_PHRASE, stripReasoning } from '../src/lib/llm/prompts';
 
 function cite(n: number, page = n, text = `抜粋${n}の本文。`): Citation & { text: string } {
   return { sourceId: `S${n}`, chunkId: `doc:p${page}:c${n}`, page, sources: [{ page, rects: [[0, 0, 1, 1]] }], excerpt: text.slice(0, 180), text };
@@ -166,6 +166,25 @@ describe('context budget', () => {
     expect(estimateMaxContextChars(8192, 1024)).toBeGreaterThan(estimateMaxContextChars(8192, 4096));
     // maxTokens >= context must not produce a negative/zero budget.
     expect(estimateMaxContextChars(2048, 100_000)).toBeGreaterThan(0);
+  });
+
+  it('uses script-aware token estimation so English chunks fit cleanly', () => {
+    const ja = '日本語のテキストは一文字一トークンとして安全に見積もる。'.repeat(5);
+    expect(estimateTextTokens(ja)).toBe(ja.length);
+
+    const en = 'Wearable accelerometers encode fine-grained behavioural signatures that can be exploited to re-identify users. '.repeat(5);
+    expect(estimateTextTokens(en)).toBeLessThan(en.length * 0.45);
+    expect(estimateMaxContextChars(8192, 2048, en)).toBeGreaterThan(estimateMaxContextChars(8192, 2048) * 2);
+
+    // Even with unknown context (4096 fallback) and maxTokens=2048, all 6 ~520-char English chunks survive.
+    const sixEnglish = Array.from({ length: 6 }, (_, i) => cite(i + 1, i + 1, `Section ${i + 1}. ` + 'Evaluation results show C-AAE balances privacy and utility on sensor data. '.repeat(6)));
+    const { usedRetrieval } = buildChatMessages({
+      ...base,
+      contextLength: undefined,
+      maxTokens: 2048,
+      retrieval: { modeUsed: 'hybrid', citations: sixEnglish },
+    });
+    expect(usedRetrieval.citations).toHaveLength(6);
   });
 
   it('trims history before chunks', () => {

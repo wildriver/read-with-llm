@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Chunk, DocumentIndex, ExtractedPage, IndexProgress, PdfRect, TextRun } from '../src/types/index';
 import { buildBm25Index, getBm25Index, searchBm25 } from '../src/lib/rag/bm25';
 import { chunkPage, chunkPages, mergeRects } from '../src/lib/rag/chunker';
+import {
+  expandJapaneseQueryForLatinDoc,
+  isEnglishOnlyEmbeddingModel,
+  isLikelyNoiseChunk,
+  isPredominantlyLatinDocument,
+  selectOverviewChunks,
+} from '../src/lib/rag/queryExpansion';
 import { dedupeAdjacent, makeExcerpt, retrieve, weightedRrf } from '../src/lib/rag/hybrid';
 import { buildIndex, buildIndexFromChunks, CHUNK_ALGO_VERSION, resumeEmbeddings } from '../src/lib/rag/index';
 import { tokenize, tokenizeQuery } from '../src/lib/rag/tokenizer';
@@ -456,5 +463,148 @@ describe('buildIndex', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body)).input).toHaveLength(1);
     expect(resumed.embeddings.size).toBe(2);
     expect(resumed.chunks).toBe(idx.chunks);
+  });
+});
+
+describe('cross-lingual JA->EN retrieval and fallbacks', () => {
+  const enChunks: Chunk[] = [
+    makeChunk(
+      'en:p1:0',
+      1,
+      0,
+      'C-AAE: Compressively Anonymizing Autoencoders. Authors addresses: Fukuoka, Japan; Yutaka Arakawa, Kyushu University. 2025. XXXX-XXXX/2025/9-ART. https://doi.org/10.1145/nnnnnnn.nnnnnnn',
+    ),
+    makeChunk(
+      'en:p1:1',
+      1,
+      1,
+      'Abstract. Wearable accelerometers encode behavioural signatures. We introduce C-AAE combining AAE with ADPCM to cut re-identification while preserving activity recognition accuracy.',
+    ),
+    makeChunk(
+      'en:p10:2',
+      10,
+      2,
+      '5.4 Evaluation Results. Experimental results for MotionSense (Estimator: CNN) show activity Mean F1 0.874 and user Mean F1 0.0732 compared to AAE 0.259.',
+    ),
+    makeChunk(
+      'en:p17:3',
+      17,
+      3,
+      '7 CONCLUSION. In this study we proposed and evaluated C-AAE on MotionSense and PAMAP2. Our findings show that C-AAE maintains activity recognition accuracy while reducing user identification risks.',
+    ),
+    makeChunk(
+      'en:p18:4',
+      18,
+      4,
+      'REFERENCES [1] Ryusei Fujimoto, Yugo Nakamura, and Yutaka Arakawa. 2023. PerCom Workshops. [2] Jiahui Huang et al. 2020. TSE-CNN. IEEE JBHI.',
+    ),
+  ];
+  const enPageTexts = new Map(enChunks.map((c) => [c.page, c.text]));
+  const enIndex = buildIndexFromChunks('en', enChunks, enPageTexts, []);
+
+  it('expands all three starter prompts to useful English academic terms', () => {
+    const q1 = expandJapaneseQueryForLatinDoc('この文書の結論と根拠はどこに書いてありますか？');
+    expect(q1.addedTerms).toEqual(expect.arrayContaining(['conclusion', 'results', 'evaluation']));
+    expect(q1.englishOnlyQuery).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+
+    const q2 = expandJapaneseQueryForLatinDoc('全体の要点を3〜5点で整理してください');
+    expect(q2.addedTerms).toEqual(expect.arrayContaining(['abstract', 'summary', 'conclusion']));
+
+    const q3 = expandJapaneseQueryForLatinDoc('重要な専門用語・略語をわかりやすく解説して');
+    expect(q3.addedTerms).toEqual(expect.arrayContaining(['definition', 'preliminaries']));
+  });
+
+  it('detects English papers, English-only embedders, and metadata/reference noise', () => {
+    expect(isPredominantlyLatinDocument(enChunks)).toBe(true);
+    expect(isEnglishOnlyEmbeddingModel('text-embedding-nomic-embed-text-v1.5')).toBe(true);
+    expect(isEnglishOnlyEmbeddingModel('nomic-embed-text-v2-moe')).toBe(false);
+    expect(isEnglishOnlyEmbeddingModel('bge-m3')).toBe(false);
+    expect(isLikelyNoiseChunk(enChunks[0]!.text)).toBe(true);
+    expect(isLikelyNoiseChunk(enChunks[4]!.text)).toBe(true);
+    expect(isLikelyNoiseChunk(enChunks[3]!.text)).toBe(false);
+    expect(selectOverviewChunks(enChunks, 2).map((x) => x.chunk.page)).toEqual([1, 17]);
+  });
+
+  it('passes clean English terms to nomic-embed-text-v1.5 and ranks Conclusion & Evaluation above metadata/references', async () => {
+    const embeddings = new Map<string, Float32Array>([
+      ['en:p1:0', Float32Array.from([0.9, 0.1])], // footer noise
+      ['en:p1:1', Float32Array.from([0.2, 0.4])],
+      ['en:p10:2', Float32Array.from([0.1, 0.9])], // evaluation
+      ['en:p17:3', Float32Array.from([0.1, 0.95])], // conclusion
+      ['en:p18:4', Float32Array.from([0.95, 0.05])], // references noise
+    ]);
+    const withVec: DocumentIndex = {
+      ...enIndex,
+      embeddings,
+      embeddingModel: 'text-embedding-nomic-embed-text-v1.5',
+      embeddingDims: 2,
+    };
+    const seenQueries: string[] = [];
+    const r = await retrieve(
+      withVec,
+      'この文書の結論と根拠はどこに書いてありますか？',
+      { mode: 'hybrid', topK: 4, embeddingModelId: 'text-embedding-nomic-embed-text-v1.5', embeddingEndpointId: 'lmstudio' },
+      {
+        embedQuery: async (q) => {
+          seenQueries.push(q);
+          return Float32Array.from([0, 1]);
+        },
+      },
+    );
+    expect(seenQueries).toHaveLength(1);
+    expect(seenQueries[0]).toContain('conclusion');
+    expect(seenQueries[0]).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+    expect(r.modeUsed).toBe('hybrid');
+    expect(r.citations.slice(0, 2).map((c) => c.page).sort((a, b) => a - b)).toEqual([10, 17]);
+  });
+
+  it('skips English-only embedder on pure Japanese query with no glossary matches and returns non-noise overview chunks', async () => {
+    const embeddings = new Map(enChunks.map((c) => [c.id, Float32Array.from([1, 0])] as const));
+    const withVec: DocumentIndex = {
+      ...enIndex,
+      embeddings,
+      embeddingModel: 'text-embedding-nomic-embed-text-v1.5',
+      embeddingDims: 2,
+    };
+    const embedSpy = vi.fn(async () => Float32Array.from([1, 0]));
+    const rHybrid = await retrieve(
+      withVec,
+      'これどう思う？',
+      { mode: 'hybrid', topK: 3, embeddingModelId: 'text-embedding-nomic-embed-text-v1.5', embeddingEndpointId: 'lmstudio' },
+      { embedQuery: embedSpy },
+    );
+    expect(embedSpy).not.toHaveBeenCalled();
+    expect(rHybrid.modeUsed).toBe('bm25');
+    expect(rHybrid.citations.length).toBeGreaterThan(0);
+    expect(rHybrid.citations.every((c) => !isLikelyNoiseChunk((c as { text?: string }).text ?? ''))).toBe(true);
+    expect(rHybrid.citations.some((c) => c.page === 17)).toBe(true);
+  });
+
+  it('keeps original Japanese query untouched for Japanese documents', async () => {
+    const jaChunks = [
+      makeChunk('ja:1:0', 1, 0, '本研究では機械学習を用いた新しい異常検知手法を提案し、大規模な実験データセットで高い精度を確認した。'),
+      makeChunk('ja:2:1', 2, 1, '結論として、提案手法は従来手法と比較して誤検知率を大幅に削減できることが示された。'),
+    ];
+    const jaIdx = buildIndexFromChunks('ja', jaChunks, new Map([[1, jaChunks[0]!.text], [2, jaChunks[1]!.text]]), []);
+    expect(isPredominantlyLatinDocument(jaChunks)).toBe(false);
+    const withVec: DocumentIndex = {
+      ...jaIdx,
+      embeddings: new Map(jaChunks.map((c) => [c.id, Float32Array.from([1, 0])] as const)),
+      embeddingModel: 'text-embedding-nomic-embed-text-v1.5',
+      embeddingDims: 2,
+    };
+    const seen: string[] = [];
+    await retrieve(
+      withVec,
+      'この文書の結論はどこ？',
+      { mode: 'hybrid', embeddingModelId: 'text-embedding-nomic-embed-text-v1.5', embeddingEndpointId: 'lmstudio' },
+      {
+        embedQuery: async (q) => {
+          seen.push(q);
+          return Float32Array.from([1, 0]);
+        },
+      },
+    );
+    expect(seen).toEqual(['この文書の結論はどこ？']);
   });
 });

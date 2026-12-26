@@ -8,6 +8,15 @@ export { CHUNK_ALGO_VERSION, retrieve };
 export type { RetrievedCitation, RetrieveDeps, QueryEmbedder } from './hybrid';
 export { weightedRrf, dedupeAdjacent, makeExcerpt, RRF_K, BM25_WEIGHT, VECTOR_WEIGHT, DEFAULT_TOP_K, DEFAULT_MAX_CONTEXT_CHARS } from './hybrid';
 export { tokenize, tokenizeQuery, normalizeForSearch } from './tokenizer';
+export {
+  hasCjkChars,
+  isPredominantlyLatinDocument,
+  isEnglishOnlyEmbeddingModel,
+  isLikelyNoiseChunk,
+  expandJapaneseQueryForLatinDoc,
+  selectOverviewChunks,
+} from './queryExpansion';
+export type { ExpandedQuery } from './queryExpansion';
 export { chunkPage, chunkPages, mergeRects, buildPageText, cleanText, computeChunkRanges } from './chunker';
 export { buildBm25Index, searchBm25, getBm25Index } from './bm25';
 export { cosineSimilarity, embeddingPrefix, applyEmbeddingPrefix, searchVectors } from './vector';

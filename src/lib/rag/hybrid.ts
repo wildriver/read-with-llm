@@ -1,6 +1,14 @@
 import type { Chunk, Citation, DocumentIndex, RetrieveOptions, RetrieveResult } from '../../types/index';
 import { embedTexts } from '../llm/client';
 import { getBm25Index, searchBm25 } from './bm25';
+import {
+  expandJapaneseQueryForLatinDoc,
+  hasCjkChars,
+  isEnglishOnlyEmbeddingModel,
+  isLikelyNoiseChunk,
+  isPredominantlyLatinDocument,
+  selectOverviewChunks,
+} from './queryExpansion';
 import { tokenizeQuery } from './tokenizer';
 import { searchVectors } from './vector';
 
@@ -156,11 +164,14 @@ export async function retrieve(index: DocumentIndex, query: string, options: Ret
   const maxContextChars = options.maxContextChars ?? DEFAULT_MAX_CONTEXT_CHARS;
   const chunks = index.chunks;
   const byId = new Map(chunks.map((c) => [c.id, c] as const));
+  const crossLingual = chunks.length > 0 && isPredominantlyLatinDocument(chunks) && hasCjkChars(query);
+  const expansion = crossLingual ? expandJapaneseQueryForLatinDoc(query) : null;
+  const bm25Query = expansion ? expansion.bm25Query : query;
 
   const bm25Ranked = () => {
     if (chunks.length === 0) return [];
     const bm = getBm25Index(chunks);
-    return searchBm25(bm, query, CANDIDATE_POOL).map((h) => ({ chunk: chunks[h.ordinal]!, score: h.score }));
+    return searchBm25(bm, bm25Query, CANDIDATE_POOL).map((h) => ({ chunk: chunks[h.ordinal]!, score: h.score }));
   };
 
   const useFulltext = mode === 'fulltext' || (mode === 'auto' && index.totalChars > 0 && index.totalChars <= maxContextChars);
@@ -171,22 +182,37 @@ export async function retrieve(index: DocumentIndex, query: string, options: Ret
       .map(([page, text]) => ({ page, text }));
     // Ranked excerpts give the model [S#] anchors and allow a later downgrade.
     let ranked: Array<{ chunk: Chunk; score?: number }> = dedupeAdjacent(bm25Ranked(), topK);
-    if (ranked.length === 0) ranked = leadingChunks(chunks, topK);
-    return { modeUsed: 'fulltext', citations: toCitations(ranked, query), fullTextPages };
+    if (ranked.length === 0) ranked = crossLingual ? selectOverviewChunks(chunks, topK) : leadingChunks(chunks, topK);
+    return { modeUsed: 'fulltext', citations: toCitations(ranked, bm25Query), fullTextPages };
   }
 
   const wantVector = (mode === 'auto' || mode === 'hybrid') && index.embeddings.size > 0;
   if (wantVector) {
+    const activeEmbedModel = options.embeddingModelId ?? index.embeddingModel;
     const modelMatches = !options.embeddingModelId || !index.embeddingModel || options.embeddingModelId === index.embeddingModel;
-    const qVec = modelMatches ? await tryEmbedQuery(query, options, deps) : null;
+    const englishOnlyEmbedder = isEnglishOnlyEmbeddingModel(activeEmbedModel);
+    let embedInput: string | null = query;
+    if (crossLingual && englishOnlyEmbedder) {
+      embedInput = expansion && expansion.englishOnlyQuery.length > 0 ? expansion.englishOnlyQuery : null;
+    } else if (crossLingual && expansion && expansion.addedTerms.length > 0) {
+      embedInput = expansion.bm25Query;
+    }
+    const qVec = modelMatches && embedInput !== null ? await tryEmbedQuery(embedInput, options, deps) : null;
     if (qVec && (index.embeddingDims == null || qVec.length === index.embeddingDims)) {
       const bm = bm25Ranked();
-      const vec = searchVectors(
+      const rawVec = searchVectors(
         qVec,
         index.embeddings,
         CANDIDATE_POOL,
         chunks.map((c) => c.id),
       );
+      const vec =
+        bm.length === 0
+          ? [
+              ...rawVec.filter((h) => !isLikelyNoiseChunk(byId.get(h.chunkId)?.text ?? '')),
+              ...rawVec.filter((h) => isLikelyNoiseChunk(byId.get(h.chunkId)?.text ?? '')),
+            ]
+          : rawVec;
       const fused = weightedRrf([
         { ids: bm.map((h) => h.chunk.id), weight: BM25_WEIGHT },
         { ids: vec.map((h) => h.chunkId), weight: VECTOR_WEIGHT },
@@ -195,10 +221,14 @@ export async function retrieve(index: DocumentIndex, query: string, options: Ret
         const chunk = byId.get(f.chunkId);
         return chunk ? [{ chunk, score: f.score }] : [];
       });
-      return { modeUsed: 'hybrid', citations: toCitations(dedupeAdjacent(ranked, topK), query) };
+      return { modeUsed: 'hybrid', citations: toCitations(dedupeAdjacent(ranked, topK), bm25Query) };
     }
   }
 
   if (options.signal?.aborted) throw abortError();
-  return { modeUsed: 'bm25', citations: toCitations(dedupeAdjacent(bm25Ranked(), topK), query) };
+  let bm: Array<{ chunk: Chunk; score?: number }> = dedupeAdjacent(bm25Ranked(), topK);
+  if (bm.length === 0 && chunks.length > 0 && crossLingual) {
+    bm = selectOverviewChunks(chunks, topK);
+  }
+  return { modeUsed: 'bm25', citations: toCitations(bm, bm25Query) };
 }

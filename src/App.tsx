@@ -60,6 +60,7 @@ export const App: React.FC = () => {
     settings: llmSettings.settings,
     selectedChatModel: llmSettings.selectedChatModel,
     isPausedRef: isEmbeddingPausedRef,
+    onModelPossiblyLoaded: () => void llmSettings.refreshModels(),
   });
 
   const handleExplainSelection = useCallback(

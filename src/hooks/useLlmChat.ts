@@ -39,6 +39,7 @@ export interface UseLlmChatParams {
   settings: LlmSettings;
   selectedChatModel: ModelInfo | null;
   isPausedRef: React.MutableRefObject<boolean>;
+  onModelPossiblyLoaded?: () => void;
 }
 
 export interface UseLlmChatResult {
@@ -126,6 +127,7 @@ export function useLlmChat({
   settings,
   selectedChatModel,
   isPausedRef,
+  onModelPossiblyLoaded,
 }: UseLlmChatParams): UseLlmChatResult {
   const [threads, setThreads] = useState<Thread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -151,6 +153,9 @@ export function useLlmChat({
 
   const selectedModelRef = useRef(selectedChatModel);
   selectedModelRef.current = selectedChatModel;
+
+  const onModelPossiblyLoadedRef = useRef(onModelPossiblyLoaded);
+  onModelPossiblyLoadedRef.current = onModelPossiblyLoaded;
 
   const activeRunRef = useRef<ActiveRun | null>(null);
   const loadGenRef = useRef(0);
@@ -356,12 +361,22 @@ export function useLlmChat({
       try {
         // Retrieve relevant context from RAG index (gracefully handles indexing-in-progress)
         const effectiveContextLength =
-          curModel?.contextLength ?? (curSettings.endpointId === 'browser' ? 8192 : undefined);
+          curModel?.contextLength ??
+          (curSettings.endpointId === 'browser'
+            ? 8192
+            : curModel?.maxContextLength
+              ? Math.min(curModel.maxContextLength, 8192)
+              : undefined);
+        const curIndex = indexRef.current;
+        const sampleText =
+          curIndex && curIndex.documentId === targetDocId
+            ? curIndex.chunks.slice(0, 6).map((c) => c.text).join(' ').slice(0, 2000)
+            : undefined;
         const maxContextChars = estimateMaxContextChars(
           effectiveContextLength,
           curSettings.maxTokens,
+          sampleText,
         );
-        const curIndex = indexRef.current;
         const retrievalQuery =
           thread.scope.kind === 'selection'
             ? `${thread.scope.text.slice(0, 600)}\n${userPrompt}`
@@ -523,6 +538,10 @@ export function useLlmChat({
           isPausedRef.current = false;
           setIsStreaming(false);
           setWaitingForFirstToken(false);
+        }
+
+        if (finishedStatus === 'done' && curSettings.endpointId !== 'browser' && curModel?.loaded !== true) {
+          onModelPossiblyLoadedRef.current?.();
         }
       }
     },

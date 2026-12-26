@@ -56,16 +56,43 @@ export function browserLlmMaxTokens(contextLength: number, maxTokens: number): n
   return Math.min(requested, Math.max(256, Math.floor(ctx / 4)));
 }
 
+const ASCII_LATIN_TOKEN_RE = /[A-Za-z]/;
+const CJK_TOKEN_RE = /[\u3000-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\uFF00-\uFFEF]/;
+
+/**
+ * Estimates tokens conservatively based on script composition:
+ * - Japanese / mixed CJK text keeps 1.0 token/char (never under-estimates).
+ * - Predominantly Latin/English text uses ~0.32 token/char (~3.1 chars/token),
+ *   still conservative vs typical 3.8–4.0 chars/token while avoiding throwing
+ *   away English RAG chunks unnecessarily.
+ */
+export function estimateTextTokens(text: string): number {
+  if (!text) return 0;
+  let latin = 0;
+  let cjk = 0;
+  for (const ch of text) {
+    if (ASCII_LATIN_TOKEN_RE.test(ch)) latin++;
+    else if (CJK_TOKEN_RE.test(ch)) cjk++;
+  }
+  if (latin < 40 || latin <= cjk * 2) return text.length;
+  return Math.ceil(cjk + (text.length - cjk) * 0.32);
+}
+
 /**
  * Max chars of PDF evidence (excerpts / fulltext) that safely fit, after
  * reserving output tokens, the system prompt and some chat history.
  * Used to decide whether `auto` RAG mode can send the full text.
  */
-export function estimateMaxContextChars(contextLength?: number, maxTokens?: number): number {
+export function estimateMaxContextChars(contextLength?: number, maxTokens?: number, sampleText?: string): number {
   const { ctx, out } = resolveContext(contextLength, maxTokens);
   const historyReserve = Math.min(2000, Math.round(ctx * 0.15));
   const available = ctx - out - SYSTEM_RESERVE_TOKENS - historyReserve;
-  return Math.max(800, Math.floor(Math.max(0, available) * CHARS_PER_TOKEN * SAFETY));
+  const baseBudget = Math.max(800, Math.floor(Math.max(0, available) * CHARS_PER_TOKEN * SAFETY));
+  if (!sampleText) return baseBudget;
+  const estTokens = estimateTextTokens(sampleText);
+  if (estTokens <= 0 || estTokens >= sampleText.length) return baseBudget;
+  const charsPerTokenScale = Math.min(2.8, sampleText.length / Math.max(1, estTokens));
+  return Math.max(baseBudget, Math.floor(baseBudget * charsPerTokenScale));
 }
 
 /** Total chars allowed across all message contents for one request. */
@@ -238,13 +265,13 @@ function buildFinalUser(request: ChatRequest, state: ComposeState): string | Pro
   return parts.join('\n');
 }
 
-function contentChars(content: string | PromptContentPart[]): number {
-  if (typeof content === 'string') return content.length;
-  return content.reduce((n, part) => n + (part.type === 'text' ? part.text.length : IMAGE_TOKEN_RESERVE), 0);
+function estimateContentTokens(content: string | PromptContentPart[]): number {
+  if (typeof content === 'string') return estimateTextTokens(content);
+  return content.reduce((n, part) => n + (part.type === 'text' ? estimateTextTokens(part.text) : IMAGE_TOKEN_RESERVE), 0);
 }
 
-function totalChars(messages: readonly PromptMessage[]): number {
-  return messages.reduce((n, m) => n + contentChars(m.content), 0);
+function estimateMessagesTokens(messages: readonly PromptMessage[]): number {
+  return messages.reduce((n, m) => n + estimateContentTokens(m.content), 0);
 }
 
 const SYNTHETIC_EXPLAIN_REQUEST = '選択箇所を解説してください。';
@@ -312,8 +339,8 @@ export function buildChatMessages(request: ChatRequest): { messages: PromptMessa
 
   let messages = compose();
   // Every branch strictly shrinks the prompt or flips a one-way flag, so this terminates.
-  for (let guard = 0; guard < 10_000 && totalChars(messages) > budget; guard++) {
-    const over = totalChars(messages) - budget;
+  for (let guard = 0; guard < 10_000 && estimateMessagesTokens(messages) > budget; guard++) {
+    const over = estimateMessagesTokens(messages) - budget;
     const single = state.excerpts.length === 1 ? state.excerpts[0]! : null;
     if (state.history.length > 0) {
       dropOldestTurn(state.history);
@@ -331,19 +358,22 @@ export function buildChatMessages(request: ChatRequest): { messages: PromptMessa
     } else if (single && request.scope.kind === 'document' && !state.truncatedExcerpt.has(single.sourceId)) {
       // Document Q&A: the last excerpt is the only evidence — shorten it once before dropping it.
       const text = citationText(single);
-      const keep = Math.max(200, text.length - over - 20);
+      const scale = estimateTextTokens(text) < text.length ? 2.5 : 1;
+      const keep = Math.max(200, text.length - Math.ceil(over * scale) - 20);
       if (keep < text.length) state.truncatedExcerpt.set(single.sourceId, `${text.slice(0, keep)}…`);
       else state.excerpts = [];
     } else if (single) {
       state.excerpts = [];
     } else if (state.nearbyText !== null && !nearbyTruncated) {
       nearbyTruncated = true;
-      const keep = Math.max(200, state.nearbyText.length - over - 20);
+      const scale = estimateTextTokens(state.nearbyText) < state.nearbyText.length ? 2.5 : 1;
+      const keep = Math.max(200, state.nearbyText.length - Math.ceil(over * scale) - 20);
       if (keep < state.nearbyText.length) state.nearbyText = `${state.nearbyText.slice(0, keep)}…`;
       else state.nearbyText = null;
     } else if (state.selectionText !== null && !selectionTruncated) {
       selectionTruncated = true;
-      const keep = Math.max(200, state.selectionText.length - over - 20);
+      const scale = estimateTextTokens(state.selectionText) < state.selectionText.length ? 2.5 : 1;
+      const keep = Math.max(200, state.selectionText.length - Math.ceil(over * scale) - 20);
       if (keep < state.selectionText.length) state.selectionText = `${state.selectionText.slice(0, keep)}…`;
     } else {
       break; // nothing left to trim; send as-is
