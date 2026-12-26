@@ -1,5 +1,7 @@
 # Read with LLM Launcher（Chrome 拡張機能）
 
+**日本語** | [English](README.en.md)
+
 閲覧中の論文ページや PDF リンクを 1 クリックで **Read with LLM** へ送る、超軽量の Manifest V3 ランチャー拡張機能です。
 
 ![Read with LLM Launcher ポップアップ（arXiv タブと ACM DL タブの表示例）](../docs/promo/screenshots/06-extension-popup.png)

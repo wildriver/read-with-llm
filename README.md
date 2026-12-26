@@ -1,5 +1,7 @@
 <div align="center">
 
+<p><strong>日本語</strong> &nbsp;|&nbsp; <a href="README.en.md">English</a></p>
+
 <a href="https://wildriver.github.io/read-with-llm/">
   <img src="docs/assets/hero-banner.png" alt="Read with LLM — 2ペイン ローカル LLM PDF リーダー" width="100%" />
 </a>
