@@ -18,8 +18,8 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-277_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 277 passed" />
-  <img src="https://img.shields.io/badge/WebLLM-WebGPU-06b6d4?style=flat-square" alt="WebLLM / WebGPU" />
+  <img src="https://img.shields.io/badge/Tests-270_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 270 passed" />
+  <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   </a>
@@ -27,7 +27,7 @@
 </p>
 
 <p>
-  <strong>PDF を左で読み、選んだ段落を右で即解説。深掘りチャットと <code>[p.N]</code> 引用ジャンプ RAG まで完結する 2 ペイン PDF リーダー。</strong>
+  <strong>PDF を左で読み、選んだ段落や囲んだ数式・図を右で即解説。深掘りチャットと <code>[p.N]</code> 引用ジャンプ RAG まで完結する 2 ペイン PDF リーダー。</strong>
 </p>
 
 <p>
@@ -84,12 +84,18 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/promo/screenshots/05-settings.png" alt="WebLLM とローカル LLM サーバの切り替え設定" width="100%" /><br />
-      <sub><strong>5. モデル設定</strong>：ブラウザ単体（WebLLM）と LM Studio / Ollama を切替</sub>
+      <img src="docs/promo/screenshots/05-settings.png" alt="Transformers.js とローカル LLM サーバの切り替え設定" width="100%" /><br />
+      <sub><strong>5. モデル設定</strong>：ブラウザ単体（Transformers.js / VLM）と LM Studio / Ollama を切替</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/promo/screenshots/06-extension-popup.png" alt="Chrome 拡張ランチャーのポップアップ" width="100%" /><br />
       <sub><strong>6. Chrome 拡張ランチャー</strong>：arXiv 自動変換と保護サイト案内に対応</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/promo/screenshots/07-region-vlm.png" alt="数式・図を囲むモードで ADPCM 更新式をブラウザ内蔵 Qwen3.5 4B VLM が解説" width="92%" /><br />
+      <sub><strong>7. 数式・図の矩形 VLM 解説（ブラウザ単体）</strong>：6 ページ目の ADPCM 更新式を囲んで <code>Qwen3.5 4B</code>（Transformers.js / WebGPU）で LaTeX 付き解説・<code>p.6</code> ハイライトジャンプ</sub>
     </td>
   </tr>
 </table>
@@ -101,6 +107,7 @@
 | **リサイズ可能な 2 ペイン構成** | 左に `pdfjs-dist` 5.4.624（CMap・標準フォント・WASM をローカル同梱し日本語 PDF をオフライン表示）、右に解説とチャット |
 | **URL からの論文直接読み込み** | 空画面の入力欄・ヘッダーの「URLから開く」・`?url=...` パラメータに対応（`arXiv` の `abs` / `html` / `pdf` や `OpenReview` の `forum` を自動正規化） |
 | **選択から自動解説・深掘り** | PDF 上でテキストを選ぶと要点（3〜5 行）の解説を自動開始（「自動解説」スイッチで ON/OFF 可）。選択箇所ごとのスレッドで続けて質問可能 |
+| **数式・図・表の矩形 VLM 解説** | ツールバーの「数式・図を囲む」（または `Option`/`Alt`＋ドラッグ）で高解像度切り出し（最大 1024px、PNG 優先 / 約 260 KB 超は JPEG）し、同一ページ本文・RAG 抜粋とともに VLM へ送信。カード上の `p.N` から元の矩形へジャンプ可能（Vision 非対応モデル選択時は送信前ガード） |
 | **文書全体 RAG と引用ジャンプ** | 「文書全体に質問」から PDF 全体へ質問。回答の `[p.N]` バッジで該当ページへジャンプ・ハイライト（回転前 PDF 座標ベースのためズーム・90° 回転後も一致、未知 ID はリンク化せず保護） |
 | **Markdown / 数式 / 思考表示** | GFM Markdown と LaTeX 数式（KaTeX）に対応。Qwen3 等の `<think>` / `reasoning_content` は折りたたみ表示 |
 | **ローカル永続化** | PDF の SHA-256 をキーに、チャンク・埋め込みベクトル・会話スレッドをブラウザ内 IndexedDB へ保存 |
@@ -111,7 +118,7 @@
 flowchart LR
   Ext["Chrome 拡張ランチャー (MV3)"] -->|"?url=..."| App["Read with LLM (React 19 + PDF.js v5)"]
   App --> IDB["IndexedDB (SHA-256 キャッシュ)"]
-  App --> WebLLM["ブラウザ単体: WebLLM (WebGPU + Worker)"]
+  App --> BrowserLLM["ブラウザ単体: Transformers.js v4 (WebGPU + Worker / VLM)"]
   App --> BM25["BM25 全文検索 (日本語バイグラム + 英数)"]
   App -->|"127.0.0.1 プロキシ"| Server["LM Studio (:1234) / Ollama (:11434) / llama-server (:8080) / vLLM (:8000)"]
   Server --> Hybrid["ハイブリッド RAG (BM25 + Embedding RRF)"]
@@ -123,23 +130,25 @@ flowchart LR
 | --- | --- | --- |
 | **必要な環境** | WebGPU 対応ブラウザのみ（外部ソフト不要） | ローカル起動（Node.js 22+）＋ LLM サーバ |
 | **GitHub Pages** | そのまま動作 | ローカル環境（`npm run dev` / `npm start`）から利用 |
-| **推論エンジン** | `@mlc-ai/web-llm@0.2.89`（WebGPU / Web Worker） | LM Studio / Ollama / `llama-server` / vLLM |
-| **代表モデル** | `Qwen3 4B`（推奨）・`Qwen3.5 9B`・`Gemma 4 E2B` など 10 種 | **Muse Glimmer 1.5 (30B)**・**Qwen3.6 / 3.8**・**Gemma 4 26B** など |
+| **推論エンジン** | `@huggingface/transformers@4.3.2`（Transformers.js v4 / WebGPU + Web Worker） | LM Studio / Ollama / `llama-server` / vLLM |
+| **代表モデル** | `Qwen3.5 4B`（推奨）・`Qwen3.5 2B / 0.8B`・`Gemma 4 E2B / E4B`（全 5 種すべて VLM 対応） | **Muse Glimmer 1.5 (30B)**・**Qwen3.6 / 3.8**・**Gemma 4 26B** など |
 | **RAG 方式** | BM25（日本語バイグラム + 英数・設定不要） | BM25 ＋ ローカル Embedding の重み付き RRF ハイブリッド |
 | **プライバシー** | ブラウザ内で完結（初回モデル取得時のみ HF / CDN） | `127.0.0.1` プロキシ経由で外部送信なし |
 
 <details>
-<summary><strong>収録 WebLLM モデル一覧（10 種）とローカルサーバ既定アドレスを見る</strong></summary>
+<summary><strong>収録 Transformers.js VLM モデル一覧（5 種）とローカルサーバ既定アドレスを見る</strong></summary>
 
-#### ブラウザ単体（WebLLM）収録モデル
+#### ブラウザ単体（Transformers.js v4）収録モデル
 
-- `Qwen3 4B`（推奨、VRAM 約 3.4 GB。簡素な初期解説時は `extra_body.enable_thinking: false` で高速化）
-- `Qwen3.5 2B / 4B / 9B`（約 2.2 GB / 3.8 GB / 6.3 GB）
-- `Gemma 4 E2B`（約 3.3 GB）、`Gemma 2 2B 日本語特化`（約 1.9 GB）
-- `Qwen2.5 3B`（思考なし・高速 約 2.4 GB / f32 互換 約 2.8 GB）
-- `Qwen3 1.7B`（約 2.0 GB）/ `Qwen3 8B`（約 5.6 GB）
+すべてのモデルが **テキスト＋画像（Vision）対応・コンテキスト長 8,192 トークン** です。`shader-f16` 対応 GPU では `q4f16`、非対応環境では `q4` 量子化を自動選択します。
 
-初回のみモデルをダウンロードし、2 回目以降はブラウザキャッシュからオフライン起動します。
+- `Qwen3.5 4B (VLM)`（**推奨**、`onnx-community/Qwen3.5-4B-ONNX-OPT`、DL 約 2.9 GB）
+- `Qwen3.5 2B (軽量 VLM)`（`onnx-community/Qwen3.5-2B-ONNX-OPT`、DL 約 1.5 GB）
+- `Qwen3.5 0.8B (超軽量 VLM)`（`onnx-community/Qwen3.5-0.8B-ONNX-OPT`、DL 約 0.6 GB）
+- `Gemma 4 E2B (VLM)`（`onnx-community/gemma-4-E2B-it-ONNX`、DL 約 3.3 GB）
+- `Gemma 4 E4B (高精度 VLM)`（`onnx-community/gemma-4-E4B-it-ONNX`、DL 約 5.0 GB）
+
+初回のみモデルをダウンロードし、2 回目以降はブラウザキャッシュから起動します。
 
 #### ローカル LLM サーバ連携の既定アドレス
 
@@ -196,13 +205,13 @@ npm run build
 npm start
 ```
 
-`http://127.0.0.1:4173` で配信されます（`PORT` 環境変数で変更可能）。ローカルプロキシは `127.0.0.1` のみにバインドし、`Host` / `Origin` 検証、4 MiB ボディ上限、リダイレクト拒否、`webllm` への誤プロキシ拒否（HTTP 400）を行います。
+`http://127.0.0.1:4173` で配信されます（`PORT` 環境変数で変更可能）。ローカルプロキシは `127.0.0.1` のみにバインドし、`Host` / `Origin` 検証、4 MiB ボディ上限、リダイレクト拒否、`browser`（および旧 `webllm`）への誤プロキシ拒否（HTTP 400）を行います。
 
 ### 検証コマンド
 
 ```bash
 npm run typecheck    # クライアント + サーバの TypeScript 型チェック
-npm test             # Vitest 単体テスト（8 ファイル / 277 テスト）
+npm test             # Vitest 単体テスト（9 ファイル / 270 テスト）
 npm run build:pages  # GitHub Pages 向け静的ビルド
 npm run build        # PDF.js アセット配置 + Vite ビルド + サーバビルド
 ```

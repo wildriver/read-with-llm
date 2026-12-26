@@ -114,6 +114,8 @@ type TextEvent = Extract<StreamEvent, { type: 'reasoning' | 'content' }>;
 
 const OPEN_TAG = '<think>';
 const CLOSE_TAG = '</think>';
+const GEMMA_OPEN_TAG = '<|channel>thought';
+const GEMMA_CLOSE_TAG = '<channel|>';
 
 /** Length of the longest suffix of `text` that is a proper prefix of `tag`. */
 function partialTagSuffix(text: string, tag: string): number {
@@ -124,25 +126,42 @@ function partialTagSuffix(text: string, tag: string): number {
   return 0;
 }
 
+export interface ReasoningSplitterOptions {
+  /** True when the model's chat template prefilled `<think>` in the prompt. */
+  initialInThinking?: boolean;
+}
+
 /**
  * Splits streamed deltas into reasoning vs. answer content.
  * - Native fields: `delta.reasoning_content` or `delta.reasoning` (emitted once
  *   per delta even if a provider fills both).
- * - Inline `<think>…</think>` tags in `delta.content` (recognised before the
- *   answer text starts), including tags split across chunk boundaries.
- * - If the provider streams native reasoning, inline `<think>` text is assumed
- *   to duplicate it and is dropped (prevents double emission), but it is
- *   never leaked into content.
- * - An unclosed `<think>` at end of stream stays reasoning and is reported as
- *   `reasoningIncomplete`.
+ * - Inline `<think>…</think>` tags (Qwen / DeepSeek style) AND Gemma 4
+ *   `<|channel>thought…<channel|>` blocks in `delta.content` (recognised before
+ *   the answer text starts), including tags split across chunk boundaries.
+ * - If `options.initialInThinking` is true, starts inside a `<think>` block
+ *   waiting for `</think>`.
+ * - If the provider streams native reasoning, inline thinking tags are assumed
+ *   to duplicate it and are dropped (prevents double emission), without leaking
+ *   into content.
+ * - An unclosed thinking block at end of stream stays reasoning and is
+ *   reported as `reasoningIncomplete`.
  */
 export class ReasoningSplitter {
   private inThink = false;
+  private activeCloseTag = CLOSE_TAG;
   private pending = '';
   private sawNativeReasoning = false;
   private sawReasoning = false;
   private contentStarted = false;
   private trimNextContent = false;
+  private trimNextReasoning = false;
+
+  constructor(options?: ReasoningSplitterOptions) {
+    if (options?.initialInThinking) {
+      this.inThink = true;
+      this.activeCloseTag = CLOSE_TAG;
+    }
+  }
 
   push(delta: ChatDelta | null | undefined): TextEvent[] {
     const out: TextEvent[] = [];
@@ -189,10 +208,18 @@ export class ReasoningSplitter {
           const rest = text.replace(/^\s+/, '');
           if (rest.startsWith(OPEN_TAG)) {
             this.inThink = true;
+            this.activeCloseTag = CLOSE_TAG;
             text = rest.slice(OPEN_TAG.length);
             continue;
           }
-          if (OPEN_TAG.startsWith(rest)) {
+          if (rest.startsWith(GEMMA_OPEN_TAG)) {
+            this.inThink = true;
+            this.activeCloseTag = GEMMA_CLOSE_TAG;
+            this.trimNextReasoning = true;
+            text = rest.slice(GEMMA_OPEN_TAG.length);
+            continue;
+          }
+          if (OPEN_TAG.startsWith(rest) || GEMMA_OPEN_TAG.startsWith(rest)) {
             this.pending = text; // possibly a tag split across chunks
             return;
           }
@@ -200,15 +227,16 @@ export class ReasoningSplitter {
         this.emitContent(text, out);
         return;
       }
-      const idx = text.indexOf(CLOSE_TAG);
+      const closeTag = this.activeCloseTag;
+      const idx = text.indexOf(closeTag);
       if (idx >= 0) {
         this.emitReasoning(text.slice(0, idx), out, false);
         this.inThink = false;
         this.trimNextContent = true;
-        text = text.slice(idx + CLOSE_TAG.length);
+        text = text.slice(idx + closeTag.length);
         continue;
       }
-      const keep = partialTagSuffix(text, CLOSE_TAG);
+      const keep = partialTagSuffix(text, closeTag);
       this.emitReasoning(text.slice(0, text.length - keep), out, false);
       this.pending = text.slice(text.length - keep);
       return;
@@ -219,6 +247,11 @@ export class ReasoningSplitter {
     if (!text) return;
     // Inline <think> text duplicated by native reasoning fields is dropped.
     if (!native && this.sawNativeReasoning) return;
+    if (!native && this.trimNextReasoning) {
+      text = text.replace(/^\r?\n/, '');
+      if (!text) return;
+      this.trimNextReasoning = false;
+    }
     this.sawReasoning = true;
     out.push({ type: 'reasoning', text });
   }

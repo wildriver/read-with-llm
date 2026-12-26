@@ -14,11 +14,11 @@ import {
 } from 'lucide-react';
 import { SAMPLE_PAPER } from '../lib/pdf/urlLoader';
 import type {
+  BrowserLlmStatus,
   EndpointInfo,
   IndexProgress,
   LlmSettings,
   ModelInfo,
-  WebLlmStatus,
 } from '../types';
 
 export interface HeaderBarProps {
@@ -29,7 +29,7 @@ export interface HeaderBarProps {
   activeEndpoint: EndpointInfo | null;
   selectedChatModel: ModelInfo | null;
   isDiscovering: boolean;
-  webLlmStatus: WebLlmStatus;
+  browserLlmStatus: BrowserLlmStatus;
   onSelectFile: (file: File) => void;
   onToggleAutoExplain: (enabled: boolean) => void;
   onOpenSettings: () => void;
@@ -48,7 +48,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   activeEndpoint,
   selectedChatModel,
   isDiscovering,
-  webLlmStatus,
+  browserLlmStatus,
   onSelectFile,
   onToggleAutoExplain,
   onOpenSettings,
@@ -242,25 +242,25 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     );
   };
 
-  const isWebLlm = settings.endpointId === 'webllm';
-  const webLlmPct = Math.min(100, Math.max(0, Math.round(webLlmStatus.progress * 100)));
-  const isModelConnected = isWebLlm
-    ? webLlmStatus.supported && webLlmStatus.phase !== 'error' && Boolean(settings.chatModelId)
+  const isBrowserLlm = settings.endpointId === 'browser';
+  const browserLlmPct = Math.min(100, Math.max(0, Math.round(browserLlmStatus.progress * 100)));
+  const isModelConnected = isBrowserLlm
+    ? browserLlmStatus.supported && browserLlmStatus.phase !== 'error' && Boolean(settings.chatModelId)
     : Boolean(activeEndpoint?.reachable && settings.chatModelId);
   const modelLabel =
-    !isWebLlm && isDiscovering && !settings.chatModelId
+    !isBrowserLlm && isDiscovering && !settings.chatModelId
       ? 'モデル検出中...'
       : selectedChatModel?.displayName || settings.chatModelId || 'モデル未選択';
-  const endpointBadgeLabel = isWebLlm
+  const endpointBadgeLabel = isBrowserLlm
     ? 'ブラウザ内蔵'
     : activeEndpoint?.label || settings.endpointId;
 
-  const statusDotClass = isWebLlm
-    ? !webLlmStatus.supported || webLlmStatus.phase === 'error'
+  const statusDotClass = isBrowserLlm
+    ? !browserLlmStatus.supported || browserLlmStatus.phase === 'error'
       ? 'bg-rose-400'
-      : webLlmStatus.phase === 'loading'
+      : browserLlmStatus.phase === 'loading'
         ? 'animate-pulse bg-amber-400'
-        : webLlmStatus.phase === 'ready'
+        : browserLlmStatus.phase === 'ready'
           ? 'bg-emerald-500'
           : 'bg-sky-500'
     : isDiscovering
@@ -443,15 +443,15 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className="flex shrink-0 items-center gap-2">
         {renderRagPill()}
 
-        {webLlmStatus.phase === 'loading' && (
+        {browserLlmStatus.phase === 'loading' && (
           <button
             type="button"
             onClick={onOpenSettings}
             className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/90 px-2.5 py-1 text-xs font-medium text-indigo-800 transition-colors hover:bg-indigo-100"
-            title={webLlmStatus.text || 'ブラウザ内蔵モデルを読み込み中...'}
+            title={browserLlmStatus.text || 'ブラウザ内蔵モデルを読み込み中...'}
           >
             <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-            <span className="whitespace-nowrap">モデル読込 {webLlmPct}%</span>
+            <span className="whitespace-nowrap">モデル読込 {browserLlmPct}%</span>
           </button>
         )}
 
@@ -549,7 +549,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <Cpu className="h-3.5 w-3.5 shrink-0 text-stone-500" />
           <span
             className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-              isWebLlm
+              isBrowserLlm
                 ? 'bg-indigo-50 text-indigo-700'
                 : 'hidden bg-stone-100 text-stone-600 md:inline'
             }`}

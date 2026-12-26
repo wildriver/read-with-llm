@@ -5,23 +5,27 @@ export {
   streamChat,
   isContextLengthError,
   reducedContextLength,
-  getWebLlmEndpoint,
+  getBrowserLlmEndpoint,
   parseParamsBillions,
   API_BASE,
 } from './client';
 export {
-  getWebLlmStatus,
-  subscribeWebLlmStatus,
-  preloadWebLlmModel,
-  unloadWebLlmModel,
+  getBrowserLlmStatus,
+  subscribeBrowserLlmStatus,
+  preloadBrowserLlmModel,
+  unloadBrowserLlmModel,
   isWebGpuSupported,
-  getCuratedWebLlmModels,
-  streamWebLlmChat,
-  DEFAULT_WEBLLM_MODEL_ID,
-  WEBLLM_CONTEXT_LENGTH,
-  WEBLLM_ERROR_CODES,
-} from './webllm';
-export type { WebLlmEngineLike, WebLlmChunk, WebLlmChatRequest } from './webllm';
+  getCuratedBrowserLlmModels,
+  streamBrowserLlmChat,
+  DEFAULT_BROWSER_LLM_MODEL_ID,
+  BROWSER_LLM_CONTEXT_LENGTH,
+  BROWSER_LLM_ERROR_CODES,
+} from './browserLlm';
+export type {
+  BrowserLlmEngineLike,
+  BrowserLlmGenerateOptions,
+  BrowserLlmRawEvent,
+} from './browserLlm';
 export {
   SseParser,
   ReasoningSplitter,
@@ -31,7 +35,7 @@ export {
   extractErrorMessage,
   STREAM_ERROR_CODES,
 } from './streamParser';
-export type { SseMessage, ChatDelta, DoneEvent } from './streamParser';
+export type { SseMessage, ChatDelta, DoneEvent, ReasoningSplitterOptions } from './streamParser';
 export { parseCitationTokens, citedSourceIds } from './citations';
 export type { CitationToken } from './citations';
 export {
@@ -39,11 +43,12 @@ export {
   contextCharBudget,
   buildChatMessages,
   effectiveMaxTokens,
-  webLlmMaxTokens,
+  browserLlmMaxTokens,
   sanitizeUntrusted,
   stripReasoning,
   NOT_FOUND_PHRASE,
   DEFAULT_CONTEXT_LENGTH,
   CHARS_PER_TOKEN,
+  IMAGE_TOKEN_RESERVE,
 } from './prompts';
-export type { PromptMessage } from './prompts';
+export type { PromptMessage, PromptContentPart } from './prompts';

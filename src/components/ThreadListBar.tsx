@@ -3,6 +3,7 @@ import {
   ChevronDown,
   FileText,
   Highlighter,
+  Scan,
   Trash2,
 } from 'lucide-react';
 import type { Thread } from '../types';
@@ -39,7 +40,9 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
   }, [menuOpen]);
 
   const isDocumentActive = activeThread?.scope.kind === 'document';
-  const isSelectionActive = activeThread?.scope.kind === 'selection';
+  const isSelectionActive =
+    activeThread?.scope.kind === 'selection' || activeThread?.scope.kind === 'region';
+  const isRegionActive = activeThread?.scope.kind === 'region';
   const docMsgCount = documentThread?.messages.length ?? 0;
 
   return (
@@ -82,11 +85,15 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
                 : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
             }`}
           >
-            <Highlighter className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+            {isRegionActive ? (
+              <Scan className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+            ) : (
+              <Highlighter className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+            )}
             <span className="truncate">
               {isSelectionActive && activeThread
                 ? activeThread.title
-                : `選択解説 (${selectionThreads.length})`}
+                : `選択・図解説 (${selectionThreads.length})`}
             </span>
             {selectionThreads.length > 0 && (
               <>
@@ -108,7 +115,11 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
               <div className="max-h-72 overflow-y-auto py-1">
                 {selectionThreads.map((t) => {
                   const isCurrent = t.id === activeThread?.id;
-                  const page = t.scope.kind === 'selection' ? t.scope.page : null;
+                  const page =
+                    t.scope.kind === 'selection' || t.scope.kind === 'region'
+                      ? t.scope.page
+                      : null;
+                  const isRegion = t.scope.kind === 'region';
                   return (
                     <div
                       key={t.id}
@@ -124,6 +135,11 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
                         }}
                         className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left"
                       >
+                        {isRegion ? (
+                          <Scan className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                        ) : (
+                          <Highlighter className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                        )}
                         {page !== null && (
                           <span className="shrink-0 rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700">
                             p.{page}

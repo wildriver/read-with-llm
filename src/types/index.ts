@@ -61,7 +61,7 @@ export type ExplainStyle = 'concise' | 'standard' | 'detailed';
 
 export type RemoteEndpointId = 'lmstudio' | 'ollama' | 'llamacpp' | 'vllm';
 
-export type EndpointId = 'webllm' | RemoteEndpointId;
+export type EndpointId = 'browser' | RemoteEndpointId;
 
 export interface ModelInfo {
   endpointId: EndpointId;
@@ -77,7 +77,7 @@ export interface ModelInfo {
   recommended?: boolean;
 }
 
-export interface WebLlmStatus {
+export interface BrowserLlmStatus {
   supported: boolean;
   phase: 'idle' | 'loading' | 'ready' | 'error';
   modelId: string | null;
@@ -97,7 +97,16 @@ export interface EndpointInfo {
 
 export type ThreadScope =
   | { kind: 'document' }
-  | { kind: 'selection'; text: string; page: number; sources: SourceSpan[] };
+  | { kind: 'selection'; text: string; page: number; sources: SourceSpan[] }
+  | {
+      kind: 'region';
+      imageDataUrl: string;
+      width: number;
+      height: number;
+      page: number;
+      sources: SourceSpan[];
+      nearbyText?: string;
+    };
 
 export interface ChatMessage {
   id: string;

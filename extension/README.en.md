@@ -11,7 +11,7 @@ A lightweight Manifest V3 launcher extension that sends the active paper tab or 
 - **Zero-build static layout**: Pure HTML, CSS, and ES modules—load straight into Chrome without running `npm run build`.
 - **Focused URL launcher**: Normalizes the current tab or link URL and opens Read with LLM in a new tab with `?url=...`.
 - **Minimal permissions & privacy**: Requests only `activeTab`, `storage`, and `contextMenus`. Zero `host_permissions`, no browsing-history collection, and no external telemetry.
-- **Why a launcher instead of an all-in-one extension**: Read with LLM runs multi-GB WebGPU models (WebLLM), PDF.js, and IndexedDB. Keeping the extension as a lightweight launcher avoids MV3 Service Worker idle-termination constraints (`keepAliveMs` workarounds) and lets inference run reliably in a standard browser tab.
+- **Why a launcher instead of an all-in-one extension**: Read with LLM runs multi-GB WebGPU VLM/LLM models (Transformers.js v4), PDF.js, and IndexedDB. Keeping the extension as a lightweight launcher avoids MV3 Service Worker idle-termination constraints and lets inference run reliably in a standard browser tab.
 
 ## Installation (Chrome / Edge / Arc / Brave)
 
@@ -50,7 +50,7 @@ Use the **Target** switcher at the bottom of the popup (persisted via `chrome.st
 
 | Target | URL | Best For |
 | --- | --- | --- |
-| **Web App** | `https://wildriver.github.io/read-with-llm/` | Zero-install standalone browser mode (WebLLM) |
+| **Web App** | `https://wildriver.github.io/read-with-llm/` | Zero-install standalone browser mode (Transformers.js / VLM) |
 | **Local :5173** | `http://127.0.0.1:5173/` | Local dev server (`npm run dev` with LM Studio / Ollama) |
 | **Local :4173** | `http://127.0.0.1:4173/` | Local production server (`npm start`) |
 | **Custom** | Any `https://` or loopback `http://` URL | Self-hosted instances or custom ports |

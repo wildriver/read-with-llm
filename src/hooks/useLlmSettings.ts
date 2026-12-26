@@ -1,27 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_BROWSER_LLM_MODEL_ID,
   discoverEndpoints,
-  getCuratedWebLlmModels,
-  getWebLlmStatus,
+  getBrowserLlmStatus,
+  getCuratedBrowserLlmModels,
   isWebGpuSupported,
   pickDefaultModels,
-  preloadWebLlmModel,
-  subscribeWebLlmStatus,
-  unloadWebLlmModel,
+  preloadBrowserLlmModel,
+  subscribeBrowserLlmStatus,
+  unloadBrowserLlmModel,
 } from '../lib/llm';
 import type {
+  BrowserLlmStatus,
   EndpointId,
   EndpointInfo,
   LlmSettings,
   ModelInfo,
   RemoteEndpointId,
-  WebLlmStatus,
 } from '../types';
 
 const STORAGE_KEY = 'read-with-llm:settings:v1';
 
 export const DEFAULT_LLM_SETTINGS: LlmSettings = {
-  endpointId: 'webllm',
+  endpointId: 'browser',
   chatModelId: '',
   embeddingEndpointId: null,
   embeddingModelId: null,
@@ -40,7 +41,7 @@ const VALID_REMOTE_ENDPOINTS = new Set<RemoteEndpointId>([
   'vllm',
 ]);
 const VALID_ENDPOINTS = new Set<EndpointId>([
-  'webllm',
+  'browser',
   'lmstudio',
   'ollama',
   'llamacpp',
@@ -57,8 +58,8 @@ function isChatCandidate(m: ModelInfo): boolean {
   return m.kind !== 'embedding' && m.kind !== 'image' && !/-t2i\b/i.test(m.id);
 }
 
-function pickRecommendedWebLlmModel(models: ModelInfo[]): ModelInfo | null {
-  return models.find((m) => m.recommended) ?? models[0] ?? null;
+function pickRecommendedBrowserLlmModel(models: ModelInfo[]): ModelInfo | null {
+  return models.find((m) => m.id === DEFAULT_BROWSER_LLM_MODEL_ID) ?? models.find((m) => m.recommended) ?? models[0] ?? null;
 }
 
 function parseParamBillions(m: ModelInfo): number | null {
@@ -116,34 +117,37 @@ function pickBestEmbeddingModel(models: ModelInfo[]): ModelInfo | null {
   );
 }
 
-function getDefaultWebLlmModelId(): string {
+function getDefaultBrowserLlmModelId(): string {
   try {
-    return pickRecommendedWebLlmModel(getCuratedWebLlmModels())?.id ?? '';
+    return pickRecommendedBrowserLlmModel(getCuratedBrowserLlmModels())?.id ?? DEFAULT_BROWSER_LLM_MODEL_ID;
   } catch {
-    return '';
+    return DEFAULT_BROWSER_LLM_MODEL_ID;
   }
 }
 
 function loadSavedSettings(): LlmSettings {
-  const defaultWebLlmId = getDefaultWebLlmModelId();
+  const defaultBrowserId = getDefaultBrowserLlmModelId();
+  const curatedIds = new Set(getCuratedBrowserLlmModels().map((m) => m.id));
   const initialDefaults: LlmSettings = {
     ...DEFAULT_LLM_SETTINGS,
-    chatModelId: defaultWebLlmId,
+    chatModelId: defaultBrowserId,
   };
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return initialDefaults;
-    const parsed = JSON.parse(raw) as Partial<LlmSettings>;
+    const parsed = JSON.parse(raw) as Omit<Partial<LlmSettings>, 'endpointId'> & { endpointId?: string };
 
+    // Backward compatibility: migrate legacy 'webllm' endpoint & -MLC model IDs to 'browser' (Transformers.js)
+    const rawEndpoint = parsed.endpointId === 'webllm' ? 'browser' : parsed.endpointId;
     const endpointId: EndpointId =
-      parsed.endpointId && VALID_ENDPOINTS.has(parsed.endpointId)
-        ? parsed.endpointId
+      rawEndpoint && VALID_ENDPOINTS.has(rawEndpoint as EndpointId)
+        ? (rawEndpoint as EndpointId)
         : initialDefaults.endpointId;
 
     let chatModelId = typeof parsed.chatModelId === 'string' ? parsed.chatModelId : '';
-    if (endpointId === 'webllm' && !chatModelId) {
-      chatModelId = defaultWebLlmId;
+    if (endpointId === 'browser' && (!chatModelId || !curatedIds.has(chatModelId))) {
+      chatModelId = defaultBrowserId;
     }
 
     const embeddingEndpointId: EndpointId | null =
@@ -210,15 +214,15 @@ export interface UseLlmSettingsResult {
   selectedChatModel: ModelInfo | null;
   selectedEmbeddingModel: ModelInfo | null;
   anyReachable: boolean;
-  webLlmStatus: WebLlmStatus;
-  preloadWebLlm: () => Promise<void>;
-  unloadWebLlm: () => Promise<void>;
+  browserLlmStatus: BrowserLlmStatus;
+  preloadBrowserLlm: () => Promise<void>;
+  unloadBrowserLlm: () => Promise<void>;
 }
 
 export function useLlmSettings(): UseLlmSettingsResult {
   const [settings, setSettings] = useState<LlmSettings>(() => loadSavedSettings());
-  const [webLlmStatus, setWebLlmStatus] = useState<WebLlmStatus>(() => getWebLlmStatus());
-  const [discoveredWebLlm, setDiscoveredWebLlm] = useState<EndpointInfo | null>(null);
+  const [browserLlmStatus, setBrowserLlmStatus] = useState<BrowserLlmStatus>(() => getBrowserLlmStatus());
+  const [discoveredBrowserLlm, setDiscoveredBrowserLlm] = useState<EndpointInfo | null>(null);
   const [remoteEndpoints, setRemoteEndpoints] = useState<EndpointInfo[]>([]);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
@@ -227,40 +231,40 @@ export function useLlmSettings(): UseLlmSettingsResult {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  // Subscribe to live WebLLM engine status updates
+  // Subscribe to live Transformers.js browser engine status updates
   useEffect(() => {
-    setWebLlmStatus(getWebLlmStatus());
-    return subscribeWebLlmStatus(setWebLlmStatus);
+    setBrowserLlmStatus(getBrowserLlmStatus());
+    return subscribeBrowserLlmStatus(setBrowserLlmStatus);
   }, []);
 
-  // Build always-available WebLLM endpoint merged with discovered remote endpoints
+  // Build always-available browser endpoint merged with discovered remote endpoints
   const endpoints = useMemo<EndpointInfo[]>(() => {
     const baseModels: ModelInfo[] =
-      discoveredWebLlm && discoveredWebLlm.models.length > 0
-        ? discoveredWebLlm.models
-        : getCuratedWebLlmModels();
+      discoveredBrowserLlm && discoveredBrowserLlm.models.length > 0
+        ? discoveredBrowserLlm.models
+        : getCuratedBrowserLlmModels();
 
-    const webLlmModels: ModelInfo[] = baseModels.map((m) => ({
+    const browserModels: ModelInfo[] = baseModels.map((m) => ({
       ...m,
-      loaded: webLlmStatus.phase === 'ready' && webLlmStatus.modelId === m.id,
+      loaded: browserLlmStatus.phase === 'ready' && browserLlmStatus.modelId === m.id,
     }));
 
-    const supported = webLlmStatus.supported && isWebGpuSupported();
-    const webLlmEndpoint: EndpointInfo = {
-      id: 'webllm',
-      label: discoveredWebLlm?.label || 'ブラウザ内蔵 (WebLLM / WebGPU)',
-      baseUrl: discoveredWebLlm?.baseUrl || 'browser://webgpu',
+    const supported = browserLlmStatus.supported && isWebGpuSupported();
+    const browserEndpoint: EndpointInfo = {
+      id: 'browser',
+      label: discoveredBrowserLlm?.label || 'ブラウザ内蔵 (Transformers.js / WebGPU)',
+      baseUrl: discoveredBrowserLlm?.baseUrl || 'browser://webgpu',
       reachable: supported,
-      models: webLlmModels,
+      models: browserModels,
       error: !supported
         ? 'このブラウザは WebGPU に非対応です'
-        : webLlmStatus.phase === 'error'
-          ? webLlmStatus.error
+        : browserLlmStatus.phase === 'error'
+          ? browserLlmStatus.error
           : undefined,
     };
 
-    return [webLlmEndpoint, ...remoteEndpoints];
-  }, [discoveredWebLlm, remoteEndpoints, webLlmStatus]);
+    return [browserEndpoint, ...remoteEndpoints];
+  }, [discoveredBrowserLlm, remoteEndpoints, browserLlmStatus]);
 
   const endpointsRef = useRef<EndpointInfo[]>(endpoints);
   endpointsRef.current = endpoints;
@@ -285,25 +289,25 @@ export function useLlmSettings(): UseLlmSettingsResult {
 
       const allEndpoints = endpointsRef.current;
 
-      if (nextEndpointId === 'webllm') {
-        const webEp = allEndpoints.find((ep) => ep.id === 'webllm');
-        const webModels: ModelInfo[] = webEp?.models.length
-          ? webEp.models
-          : getCuratedWebLlmModels();
+      if (nextEndpointId === 'browser') {
+        const browserEp = allEndpoints.find((ep) => ep.id === 'browser');
+        const browserModels: ModelInfo[] = browserEp?.models.length
+          ? browserEp.models
+          : getCuratedBrowserLlmModels();
         const candidateChat =
           patch.chatModelId !== undefined ? patch.chatModelId : prev.chatModelId;
-        const isWebLlmModel =
-          Boolean(candidateChat) && webModels.some((m) => m.id === candidateChat);
-        const nextChatModelId = isWebLlmModel
+        const isBrowserModel =
+          Boolean(candidateChat) && browserModels.some((m) => m.id === candidateChat);
+        const nextChatModelId = isBrowserModel
           ? candidateChat
-          : (pickRecommendedWebLlmModel(webModels)?.id ?? '');
+          : (pickRecommendedBrowserLlmModel(browserModels)?.id ?? '');
 
         return {
           ...prev,
           ...patch,
-          endpointId: 'webllm',
+          endpointId: 'browser',
           chatModelId: nextChatModelId,
-          // Standalone WebLLM runs cleanly on instant BM25 with zero external server dependency
+          // Standalone browser mode runs cleanly on instant BM25 with zero external server dependency
           embeddingEndpointId:
             patch.embeddingEndpointId !== undefined ? patch.embeddingEndpointId : null,
           embeddingModelId:
@@ -379,25 +383,25 @@ export function useLlmSettings(): UseLlmSettingsResult {
       const discovered = await discoverEndpoints(controller.signal);
       if (controller.signal.aborted) return;
 
-      const webEp = discovered.find((ep) => ep.id === 'webllm') ?? null;
-      const remotes = discovered.filter((ep) => ep.id !== 'webllm');
+      const browserEp = discovered.find((ep) => ep.id === 'browser') ?? null;
+      const remotes = discovered.filter((ep) => ep.id !== 'browser');
 
-      setDiscoveredWebLlm(webEp);
+      setDiscoveredBrowserLlm(browserEp);
       setRemoteEndpoints(remotes);
 
       const remotePicked = pickDefaultModels(remotes);
-      const webModels: ModelInfo[] = webEp?.models.length
-        ? webEp.models
-        : getCuratedWebLlmModels();
+      const browserModels: ModelInfo[] = browserEp?.models.length
+        ? browserEp.models
+        : getCuratedBrowserLlmModels();
 
       setSettings((prev) => {
-        if (prev.endpointId === 'webllm') {
-          const hasValidWebModel =
+        if (prev.endpointId === 'browser') {
+          const hasValidBrowserModel =
             Boolean(prev.chatModelId) &&
-            webModels.some((m) => m.id === prev.chatModelId);
-          const nextChatModelId = hasValidWebModel
+            browserModels.some((m) => m.id === prev.chatModelId);
+          const nextChatModelId = hasValidBrowserModel
             ? prev.chatModelId
-            : (pickRecommendedWebLlmModel(webModels)?.id ?? '');
+            : (pickRecommendedBrowserLlmModel(browserModels)?.id ?? '');
 
           if (nextChatModelId === prev.chatModelId) {
             return prev;
@@ -507,16 +511,16 @@ export function useLlmSettings(): UseLlmSettingsResult {
     };
   }, [refreshModels]);
 
-  const preloadWebLlm = useCallback(async () => {
+  const preloadBrowserLlm = useCallback(async () => {
     const cur = settingsRef.current;
-    if (cur.endpointId !== 'webllm') return;
-    const modelId = cur.chatModelId || getDefaultWebLlmModelId();
+    if (cur.endpointId !== 'browser') return;
+    const modelId = cur.chatModelId || getDefaultBrowserLlmModelId();
     if (!modelId) return;
-    await preloadWebLlmModel(modelId);
+    await preloadBrowserLlmModel(modelId);
   }, []);
 
-  const unloadWebLlm = useCallback(async () => {
-    await unloadWebLlmModel();
+  const unloadBrowserLlm = useCallback(async () => {
+    await unloadBrowserLlmModel();
   }, []);
 
   const activeEndpoint = useMemo(
@@ -562,8 +566,8 @@ export function useLlmSettings(): UseLlmSettingsResult {
     selectedChatModel,
     selectedEmbeddingModel,
     anyReachable,
-    webLlmStatus,
-    preloadWebLlm,
-    unloadWebLlm,
+    browserLlmStatus,
+    preloadBrowserLlm,
+    unloadBrowserLlm,
   };
 }

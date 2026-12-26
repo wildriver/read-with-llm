@@ -1,8 +1,9 @@
 import type { EndpointInfo, ModelInfo, RemoteEndpointId } from '../src/types/index.js';
 
 /**
- * Registered loopback-only endpoints. `webllm` is intentionally absent: it runs
- * strictly in the browser (WebGPU) and is never proxied by this server.
+ * Registered loopback-only endpoints. `browser` (and legacy `webllm`) is
+ * intentionally absent: it runs strictly in the browser (WebGPU) and is never
+ * proxied by this server.
  * The proxy NEVER forwards to arbitrary URLs: only these fixed base URLs can be
  * reached through `/api/llm/*`.
  */

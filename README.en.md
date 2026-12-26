@@ -18,8 +18,8 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-277_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 277 passed" />
-  <img src="https://img.shields.io/badge/WebLLM-WebGPU-06b6d4?style=flat-square" alt="WebLLM / WebGPU" />
+  <img src="https://img.shields.io/badge/Tests-270_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 270 passed" />
+  <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
   </a>
@@ -27,7 +27,7 @@
 </p>
 
 <p>
-  <strong>Read PDFs on the left, get instant LLM explanations on the right. Deep-dive follow-ups and <code>[p.N]</code> citation-jump RAG in one 2-pane reader.</strong>
+  <strong>Read PDFs on the left, get instant LLM explanations on selected text or boxed equations/figures on the right. Deep-dive follow-ups and <code>[p.N]</code> citation-jump RAG in one 2-pane reader.</strong>
 </p>
 
 <p>
@@ -84,12 +84,18 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/promo/screenshots/05-settings.png" alt="Model settings switching between WebLLM and local LLM servers" width="100%" /><br />
-      <sub><strong>5. Model Settings</strong>: Switch between browser WebLLM and LM Studio / Ollama</sub>
+      <img src="docs/promo/screenshots/05-settings.png" alt="Model settings switching between Transformers.js and local LLM servers" width="100%" /><br />
+      <sub><strong>5. Model Settings</strong>: Switch between browser Transformers.js (VLM) and LM Studio / Ollama</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/promo/screenshots/06-extension-popup.png" alt="Chrome extension launcher popup" width="100%" /><br />
       <sub><strong>6. Chrome Extension Launcher</strong>: Auto-normalizes arXiv URLs and warns on protected sites</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/promo/screenshots/07-region-vlm.png" alt="In-browser Qwen3.5 4B VLM explaining a boxed ADPCM equation on page 6" width="92%" /><br />
+      <sub><strong>7. Boxed Math &amp; Figure VLM Explanation (Browser Standalone)</strong>: Box the page 6 ADPCM equation for a LaTeX explanation with <code>Qwen3.5 4B</code> (Transformers.js / WebGPU) and <code>p.6</code> highlight jump</sub>
     </td>
   </tr>
 </table>
@@ -101,6 +107,7 @@
 | **Resizable 2-Pane Reader** | Left pane runs `pdfjs-dist` 5.4.624 with bundled offline CMaps, standard fonts, and WASM (supporting Japanese PDFs offline); right pane hosts explanations and chat |
 | **Direct PDF URL Loading** | Open public PDFs from the landing input, header popover, or `?url=...` query parameter (`arXiv` `abs`/`html`/`pdf` and `OpenReview` `forum` URLs are normalized automatically) |
 | **Selection Auto-Explain & Follow-Ups** | Selecting text triggers a concise 3–5 line explanation automatically (toggleable in the header). Each selection creates its own thread for deep-dive follow-up questions |
+| **Boxed Math, Figure & Table VLM** | Use the **Box Math / Figure** toggle (or `Option`/`Alt` + drag) to crop up to 1024px (PNG, or JPEG above ~260 KB) and send it with same-page text and RAG excerpts to a VLM. Click `p.N` on the region card to highlight the exact box (blocks non-vision models before sending) |
 | **Document RAG & Citation Jump** | Ask whole-document questions NotebookLM-style. Clicking `[p.N]` jumps to the exact unrotated PDF coordinates (accurate across zoom and 90° rotations); unknown citation IDs are never turned into fake links |
 | **Markdown, Math & Reasoning** | Supports GFM Markdown and LaTeX math via KaTeX. Model `<think>` / `reasoning_content` blocks collapse neatly |
 | **Local Persistence** | Stores extracted chunks, embeddings, and conversation threads in IndexedDB keyed by the PDF SHA-256 hash |
@@ -111,7 +118,7 @@
 flowchart LR
   Ext["Chrome Extension Launcher (MV3)"] -->|"?url=..."| App["Read with LLM (React 19 + PDF.js v5)"]
   App --> IDB["IndexedDB (SHA-256 cache)"]
-  App --> WebLLM["Browser Standalone: WebLLM (WebGPU + Worker)"]
+  App --> BrowserLLM["Browser Standalone: Transformers.js v4 (WebGPU + Worker / VLM)"]
   App --> BM25["BM25 Search (Japanese bigram + alnum)"]
   App -->|"127.0.0.1 Proxy"| Server["LM Studio (:1234) / Ollama (:11434) / llama-server (:8080) / vLLM (:8000)"]
   Server --> Hybrid["Hybrid RAG (BM25 + Embedding RRF)"]
@@ -123,23 +130,25 @@ flowchart LR
 | --- | --- | --- |
 | **Requirements** | WebGPU-capable browser only (no extra installs) | Local runtime (Node.js 22+) + local LLM server |
 | **GitHub Pages** | Works directly out of the box | Available when running locally (`npm run dev` / `npm start`) |
-| **Inference Engine** | `@mlc-ai/web-llm@0.2.89` (WebGPU / Web Worker) | LM Studio / Ollama / `llama-server` / vLLM |
-| **Representative Models** | `Qwen3 4B` (recommended), `Qwen3.5 9B`, `Gemma 4 E2B` (10 curated) | **Muse Glimmer 1.5 (30B)**, **Qwen3.6 / 3.8**, **Gemma 4 26B**, etc. |
+| **Inference Engine** | `@huggingface/transformers@4.3.2` (Transformers.js v4 / WebGPU + Web Worker) | LM Studio / Ollama / `llama-server` / vLLM |
+| **Representative Models** | `Qwen3.5 4B` (recommended), `Qwen3.5 2B / 0.8B`, `Gemma 4 E2B / E4B` (all 5 VLM-capable) | **Muse Glimmer 1.5 (30B)**, **Qwen3.6 / 3.8**, **Gemma 4 26B**, etc. |
 | **RAG Pipeline** | BM25 (Japanese bigram + alphanumeric, zero setup) | Weighted RRF hybrid search (BM25 + local embeddings) |
 | **Privacy** | Runs in browser (HF / CDN only for initial model download) | Proxied strictly over `127.0.0.1` with no external calls |
 
 <details>
-<summary><strong>View all 10 curated WebLLM models and default local server addresses</strong></summary>
+<summary><strong>View all 5 curated Transformers.js VLM models and default local server addresses</strong></summary>
 
-#### Curated Browser-Standalone (WebLLM) Models
+#### Curated Browser-Standalone (Transformers.js v4) Models
 
-- `Qwen3 4B` (recommended, ~3.4 GB VRAM; uses `extra_body.enable_thinking: false` for fast initial explanations)
-- `Qwen3.5 2B / 4B / 9B` (~2.2 GB / 3.8 GB / 6.3 GB)
-- `Gemma 4 E2B` (~3.3 GB), `Gemma 2 2B Japanese` (~1.9 GB)
-- `Qwen2.5 3B` (fast non-thinking ~2.4 GB / f32-compatible ~2.8 GB)
-- `Qwen3 1.7B` (~2.0 GB) / `Qwen3 8B` (~5.6 GB)
+Every curated model supports **text + image (Vision)** with an **8,192-token context window**. Uses `q4f16` when the GPU supports `shader-f16`, falling back automatically to `q4`.
 
-Models download once and reload offline from browser cache on subsequent visits.
+- `Qwen3.5 4B (VLM)` (**recommended**, `onnx-community/Qwen3.5-4B-ONNX-OPT`, ~2.9 GB download)
+- `Qwen3.5 2B (Lightweight VLM)` (`onnx-community/Qwen3.5-2B-ONNX-OPT`, ~1.5 GB download)
+- `Qwen3.5 0.8B (Ultra-light VLM)` (`onnx-community/Qwen3.5-0.8B-ONNX-OPT`, ~0.6 GB download)
+- `Gemma 4 E2B (VLM)` (`onnx-community/gemma-4-E2B-it-ONNX`, ~3.3 GB download)
+- `Gemma 4 E4B (High-accuracy VLM)` (`onnx-community/gemma-4-E4B-it-ONNX`, ~5.0 GB download)
+
+Models download once and reload from browser cache on subsequent visits.
 
 #### Default Local LLM Server Endpoints
 
@@ -196,13 +205,13 @@ npm run build
 npm start
 ```
 
-Serves on `http://127.0.0.1:4173` (configurable via `PORT`). The local API proxy binds strictly to `127.0.0.1`, validates `Host` and `Origin`, enforces a 4 MiB body limit, blocks upstream redirects, and rejects proxy requests targeting `webllm` (HTTP 400).
+Serves on `http://127.0.0.1:4173` (configurable via `PORT`). The local API proxy binds strictly to `127.0.0.1`, validates `Host` and `Origin`, enforces a 4 MiB body limit, blocks upstream redirects, and rejects proxy requests targeting `browser` (and legacy `webllm`) (HTTP 400).
 
 ### Verification Commands
 
 ```bash
 npm run typecheck    # TypeScript checks for client + server
-npm test             # Vitest unit tests (8 files / 277 tests)
+npm test             # Vitest unit tests (9 files / 270 tests)
 npm run build:pages  # Static build for GitHub Pages
 npm run build        # Copy PDF.js assets + Vite build + server build
 ```

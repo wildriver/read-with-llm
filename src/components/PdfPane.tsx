@@ -12,14 +12,18 @@ import {
   Link2,
   Loader2,
   Maximize2,
+  MousePointer2,
   RotateCw,
+  Scan,
   Search,
   ShieldCheck,
+  Sparkles,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import {
+  cropPdfRegion,
   getSelectionPdfSpans,
   pdfRectToViewportBox,
   type PDFDocumentProxy,
@@ -32,7 +36,8 @@ import type {
   RotationDegrees,
   ZoomMode,
 } from '../hooks/usePdfDocument';
-import type { SelectionPayload } from '../hooks/useLlmChat';
+import type { RegionSelectionPayload, SelectionPayload } from '../hooks/useLlmChat';
+import type { PdfRect } from '../types';
 import { PdfPageView } from './PdfPageView';
 import { SelectionPopover } from './SelectionPopover';
 
@@ -62,6 +67,7 @@ export interface PdfPaneProps {
   onSearchOpenChange: (open: boolean) => void;
   onSearchQueryChange: (query: string) => void;
   onExplainSelection: (selection: SelectionPayload) => void;
+  onExplainRegion?: (region: RegionSelectionPayload) => void;
   onQuoteToDocumentChat: (selection: SelectionPayload) => void;
   onClearError: () => void;
   onLoadUrl?: (url: string) => void;
@@ -80,6 +86,12 @@ interface PendingPopover {
   x: number;
   y: number;
   selection: SelectionPayload;
+}
+
+interface PendingRegionPopover {
+  x: number;
+  y: number;
+  region: RegionSelectionPayload;
 }
 
 const DEFAULT_PAGE_DIMS: PageDimensions = {
@@ -114,6 +126,7 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
   onSearchOpenChange,
   onSearchQueryChange,
   onExplainSelection,
+  onExplainRegion,
   onQuoteToDocumentChat,
   onClearError,
   onLoadUrl,
@@ -139,7 +152,10 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
   const [pageDims, setPageDims] = useState<Map<number, PageDimensions>>(() => new Map());
   const [defaultDims, setDefaultDims] = useState<PageDimensions>(DEFAULT_PAGE_DIMS);
 
+  const [selectionMode, setSelectionMode] = useState<'text' | 'region'>('text');
   const [popover, setPopover] = useState<PendingPopover | null>(null);
+  const [regionPopover, setRegionPopover] = useState<PendingRegionPopover | null>(null);
+  const [isCroppingRegion, setIsCroppingRegion] = useState(false);
   const [activeSelectionPage, setActiveSelectionPage] = useState<number | null>(null);
   const selectionDebounceRef = useRef<number | null>(null);
   const lastSelectionKeyRef = useRef<string>('');
@@ -159,7 +175,9 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
     setDefaultDims(DEFAULT_PAGE_DIMS);
     setVisiblePages(new Set([1, 2, 3]));
     setPopover(null);
+    setRegionPopover(null);
     setActiveSelectionPage(null);
+    setSelectionMode('text');
     lastSelectionKeyRef.current = '';
 
     if (!pdfDoc) return;
@@ -349,7 +367,7 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
     return () => window.clearTimeout(timer);
   }, [jumpTarget, pdfDoc]);
 
-  // Scoped Cmd/Ctrl+F handler inside PDF pane
+  // Scoped Cmd/Ctrl+F and Escape handler inside PDF pane
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
@@ -361,11 +379,16 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
           onSearchOpenChange(true);
           window.setTimeout(() => searchInputRef.current?.focus(), 0);
         }
+      } else if (e.key === 'Escape') {
+        setRegionPopover(null);
+        if (selectionMode === 'region') {
+          setSelectionMode('text');
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pdfDoc, onSearchOpenChange]);
+  }, [pdfDoc, onSearchOpenChange, selectionMode]);
 
   // Compute in-PDF search matches across extracted pageTexts
   const searchMatches = useMemo(() => {
@@ -507,17 +530,60 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
     if (popover) {
       setPopover(null);
     }
-  }, [popover]);
+    if (regionPopover) {
+      setRegionPopover(null);
+    }
+  }, [popover, regionPopover]);
+
+  const handleRegionSelected = useCallback(
+    async (
+      pageNumber: number,
+      pdfRect: PdfRect,
+      anchorClientPos: { x: number; y: number },
+    ) => {
+      if (!pdfDoc || !onExplainRegion) return;
+      setPopover(null);
+      setRegionPopover(null);
+      setIsCroppingRegion(true);
+      try {
+        const cropped = await cropPdfRegion(pdfDoc, pageNumber, pdfRect, rotation);
+        const nearbyText = pageTexts?.get(pageNumber)?.slice(0, 1500);
+        const payload: RegionSelectionPayload = {
+          imageDataUrl: cropped.imageDataUrl,
+          width: cropped.width,
+          height: cropped.height,
+          page: pageNumber,
+          sources: [{ page: pageNumber, rects: [pdfRect] }],
+          ...(nearbyText ? { nearbyText } : {}),
+        };
+        if (autoExplain) {
+          onExplainRegion(payload);
+        } else {
+          setRegionPopover({
+            x: anchorClientPos.x,
+            y: anchorClientPos.y,
+            region: payload,
+          });
+        }
+      } catch {
+        // Non-fatal crop error
+      } finally {
+        setIsCroppingRegion(false);
+      }
+    },
+    [pdfDoc, rotation, pageTexts, autoExplain, onExplainRegion],
+  );
 
   // Dismiss popover when clicking outside
   useEffect(() => {
-    if (!popover) return;
+    if (!popover && !regionPopover) return;
     const handleMouseDown = () => {
       setPopover(null);
+      setRegionPopover(null);
     };
     window.addEventListener('mousedown', handleMouseDown);
     return () => window.removeEventListener('mousedown', handleMouseDown);
-  }, [popover]);
+  }, [popover, regionPopover]);
 
   // Drag & Drop handlers
   const handleDragOver = (e: React.DragEvent) => {
@@ -685,8 +751,53 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
             </button>
           </div>
 
-          {/* Rotate & Search */}
-          <div className="flex items-center gap-1">
+          {/* Text vs Region (math/figure VLM) mode toggle + Rotate & Search */}
+          <div className="flex items-center gap-1.5">
+            {onExplainRegion && (
+              <div
+                className="flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5"
+                role="group"
+                aria-label="選択モード"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectionMode('text');
+                    setRegionPopover(null);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                    selectionMode === 'text'
+                      ? 'bg-white text-stone-900 shadow-2xs ring-1 ring-stone-200/80'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                  title="テキスト選択モード（Option/Alt+ドラッグで範囲選択も可）"
+                >
+                  <MousePointer2 className="h-3 w-3" />
+                  <span className="hidden lg:inline">テキスト</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectionMode('region');
+                    setPopover(null);
+                    window.getSelection()?.removeAllRanges();
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                    selectionMode === 'region'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-stone-600 hover:text-indigo-700'
+                  }`}
+                  title="数式・図・表を矩形で囲んで画像として VLM に解説させます (Escで解除)"
+                >
+                  {isCroppingRegion ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Scan className="h-3 w-3" />
+                  )}
+                  <span className="hidden sm:inline">数式・図を囲む</span>
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={onRotateClockwise}
@@ -998,6 +1109,8 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
                     searchQuery.trim().length > 0 &&
                     searchMatchPageSet.has(pageNum)
                   }
+                  regionMode={selectionMode === 'region'}
+                  onRegionSelected={onExplainRegion ? (p, rect, pos) => void handleRegionSelected(p, rect, pos) : undefined}
                   onRegisterPage={onRegisterPage}
                   onPageMeasured={onPageMeasured}
                   pageRefCallback={pageRefCallback}
@@ -1026,6 +1139,43 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
           }}
           onDismiss={() => setPopover(null)}
         />
+      )}
+
+      {/* Floating Region VLM Action Popover */}
+      {regionPopover && onExplainRegion && (
+        <div
+          role="toolbar"
+          aria-label="囲んだ領域の操作"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          style={{
+            left: `${regionPopover.x}px`,
+            top: `${regionPopover.y}px`,
+          }}
+          className="fixed z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-stone-200/90 bg-white/98 p-1 shadow-lg shadow-stone-900/10 ring-1 ring-stone-950/5 backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const reg = regionPopover.region;
+              setRegionPopover(null);
+              onExplainRegion(reg);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow-2xs transition-colors hover:bg-indigo-700"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>この範囲をVLMで解説</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setRegionPopover(null)}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100"
+          >
+            <span>キャンセル</span>
+          </button>
+        </div>
       )}
 
       {/* Drag & drop overlay */}

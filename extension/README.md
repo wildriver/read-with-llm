@@ -11,7 +11,7 @@
 - **ビルド不要の静的構成**: HTML / CSS / ES Modules のみで構成されており、`npm run build` なしでそのまま読み込めます。
 - **URL 受け渡しに特化した軽量ランチャー**: 現在のタブ URL やリンク先 URL を正規化し、`?url=...` クエリパラメータ付きで Read with LLM を新しいタブで開きます。
 - **最小権限・プライバシー重視**: 使用する権限は `activeTab`、`storage`、`contextMenus` のみです。`host_permissions` は一切要求せず、閲覧履歴の収集や外部送信も行いません。
-- **なぜランチャー型なのか**: Read with LLM 本体は WebGPU 上で数 GB 規模の LLM モデル（WebLLM）や PDF.js・IndexedDB を動作させます。これらを MV3 の Service Worker（アイドル時に自動終了する制約あり）やポップアップ内に閉じ込めるよりも、拡張機能は軽量な入口に徹し、閲覧・推論は通常のブラウザタブ上のアプリ本体へ委ねる方が高速・安定・安全に動作します。
+- **なぜランチャー型なのか**: Read with LLM 本体は WebGPU 上で数 GB 規模の VLM/LLM モデル（Transformers.js v4）や PDF.js・IndexedDB を動作させます。これらを MV3 の Service Worker（アイドル時に自動終了する制約あり）やポップアップ内に閉じ込めるよりも、拡張機能は軽量な入口に徹し、閲覧・推論は通常のブラウザタブ上のアプリ本体へ委ねる方が高速・安定・安全に動作します。
 
 ## インストール方法（Chrome / Edge / Arc / Brave）
 
@@ -50,7 +50,7 @@
 
 | 起動先 | 接続 URL | 用途 |
 |---|---|---|
-| **Web版** | `https://wildriver.github.io/read-with-llm/` | インストール不要・ブラウザ単体（WebLLM） |
+| **Web版** | `https://wildriver.github.io/read-with-llm/` | インストール不要・ブラウザ単体（Transformers.js / VLM） |
 | **ローカル :5173** | `http://127.0.0.1:5173/` | 開発サーバ起動時（`npm run dev`・LM Studio / Ollama 連携） |
 | **ローカル :4173** | `http://127.0.0.1:4173/` | 本番ローカル起動時（`npm start`） |
 | **カスタム** | 任意の `https://` またはローカル `http://` URL | 独自ホスティング先や任意ポートへの接続 |

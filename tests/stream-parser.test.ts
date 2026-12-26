@@ -189,6 +189,31 @@ describe('ReasoningSplitter', () => {
     expect(ev.map((e) => e.text).join('')).toBe('a < b and <x>');
     expect(ev.every((e) => e.type === 'content')).toBe(true);
   });
+
+  it('supports prefilled <think> via initialInThinking', () => {
+    const s = new ReasoningSplitter({ initialInThinking: true });
+    const ev = [
+      ...s.push({ content: '先頭から思考' }),
+      ...s.push({ content: '</thi' }),
+      ...s.push({ content: 'nk>\n\n結論' }),
+      ...s.finish('stop').events,
+    ];
+    expect(ev.filter((e) => e.type === 'reasoning').map((e) => e.text).join('')).toBe('先頭から思考');
+    expect(ev.filter((e) => e.type === 'content').map((e) => e.text).join('')).toBe('結論');
+    expect(s.finish('stop').reasoningIncomplete).toBe(false);
+  });
+
+  it('splits Gemma 4 <|channel>thought...<channel|> across arbitrary boundaries', () => {
+    const s = new ReasoningSplitter();
+    const full = '<|channel>thought\n思考内容<channel|>\n\n最終回答';
+    const ev = [];
+    for (const ch of full) ev.push(...s.push({ content: ch }));
+    const tail = s.finish('stop');
+    ev.push(...tail.events);
+    expect(ev.filter((e) => e.type === 'reasoning').map((e) => e.text).join('')).toBe('思考内容');
+    expect(ev.filter((e) => e.type === 'content').map((e) => e.text).join('')).toBe('最終回答');
+    expect(tail.reasoningIncomplete).toBe(false);
+  });
 });
 
 describe('streamChat', () => {

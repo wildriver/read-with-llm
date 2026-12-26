@@ -26,7 +26,7 @@ Read with LLM Launcher および Read with LLM は、ユーザーの個人情報
 
 ### 3. PDF 本文と LLM 推論の取り扱い
 
-- **ブラウザ単体モード（WebLLM / WebGPU）**: PDF の解析、BM25 検索、推論、および IndexedDB キャッシュ（チャンク・埋め込み・会話履歴）はすべてユーザーのブラウザ内のみで完結します。初回モデルロード時のみ、モデル配布元（Hugging Face / CDN）からモデルファイルを取得します。
+- **ブラウザ単体モード（Transformers.js / WebGPU）**: PDF の解析、BM25 検索、VLM/LLM 推論、および IndexedDB キャッシュ（チャンク・埋め込み・会話履歴）はすべてユーザーのブラウザ内のみで完結します。初回モデルロード時のみ、モデル配布元（Hugging Face / CDN）からモデルファイルを取得します。
 - **ローカル LLM サーバ連携モード**: ローカル起動時（`npm run dev` / `npm start`）に限り、`127.0.0.1` のみへ接続して推論を行います。外部への送信はありません。
 - **URL 読み込み**: ユーザーが指定した論文 URL に対して、ユーザーのブラウザから直接 PDF を取得します。
 
@@ -55,7 +55,7 @@ The extension requests **no `host_permissions`** and never monitors browsing act
 
 ### 3. PDF Processing & LLM Inference
 
-- **Browser Standalone Mode (WebLLM / WebGPU)**: PDF rendering, BM25 indexing, LLM inference, and IndexedDB caching (chunks, embeddings, chat threads) run exclusively inside the user's browser. External network access occurs only when downloading model weights from the model host (Hugging Face / CDN) on first load.
+- **Browser Standalone Mode (Transformers.js / WebGPU)**: PDF rendering, BM25 indexing, VLM/LLM inference, and IndexedDB caching (chunks, embeddings, chat threads) run exclusively inside the user's browser. External network access occurs only when downloading model weights from the model host (Hugging Face / CDN) on first load.
 - **Local LLM Server Mode**: When running locally (`npm run dev` / `npm start`), requests go strictly to loopback (`127.0.0.1`) servers with no external transmission.
 - **Direct URL Loading**: PDFs opened by URL are fetched directly by the user's browser from the target site.
 

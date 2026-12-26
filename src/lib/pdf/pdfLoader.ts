@@ -9,6 +9,9 @@ import {
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { ExtractedPage, PdfRect, SourceSpan, TextRun } from '../../types';
+import { clientBoxToPdfRect, normalizePdfRect as normalizeRect } from './coords';
+
+export { clientBoxToPdfRect };
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -222,14 +225,6 @@ export function textItemToPdfRect(item: TextItem): PdfRect {
     Math.max(x0, x1, x2, x3),
     Math.max(y0, y1, y2, y3),
   );
-}
-
-function normalizeRect(x1: number, y1: number, x2: number, y2: number): PdfRect {
-  const xMin = Math.min(x1, x2);
-  const yMin = Math.min(y1, y2);
-  const xMax = Math.max(x1, x2, xMin + 0.5);
-  const yMax = Math.max(y1, y2, yMin + 0.5);
-  return [xMin, yMin, xMax, yMax] as const;
 }
 
 interface PositionedRun {
@@ -661,4 +656,65 @@ export function pdfRectToViewportBox(
   const width = Math.max(2, Math.abs(vx2 - vx1));
   const height = Math.max(2, Math.abs(vy2 - vy1));
   return { left, top, width, height };
+}
+
+/**
+ * Renders a cropped high-resolution image of an unrotated `PdfRect` directly
+ * from the PDF page (crisp for math equations, figures, and tables).
+ * PNG is preferred; falls back to JPEG (q=0.90) when exceeding ~260 KB.
+ */
+export async function cropPdfRegion(
+  pdfDoc: PDFDocumentProxy,
+  pageNumber: number,
+  pdfRect: PdfRect,
+  rotation: number,
+  options?: { maxEdgePx?: number; targetScale?: number; minScale?: number },
+): Promise<{ imageDataUrl: string; width: number; height: number }> {
+  const maxEdgePx = options?.maxEdgePx ?? 1024;
+  const targetScale = options?.targetScale ?? 2.5;
+  const minScale = options?.minScale ?? 1.0;
+
+  const page = await pdfDoc.getPage(pageNumber);
+  const effectiveRotation = (page.rotate + rotation) % 360;
+
+  const unitViewport = page.getViewport({ scale: 1, rotation: effectiveRotation });
+  const unitBox = pdfRectToViewportBox(pdfRect, unitViewport);
+  const unitMaxEdge = Math.max(unitBox.width, unitBox.height, 1);
+
+  const maxAllowedScale = maxEdgePx / unitMaxEdge;
+  const scale =
+    maxAllowedScale < minScale
+      ? Math.max(0.25, maxAllowedScale)
+      : Math.min(targetScale, maxAllowedScale);
+
+  const viewport = page.getViewport({ scale, rotation: effectiveRotation });
+  const box = pdfRectToViewportBox(pdfRect, viewport);
+
+  const width = Math.max(1, Math.min(maxEdgePx, Math.round(box.width)));
+  const height = Math.max(1, Math.min(maxEdgePx, Math.round(box.height)));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('画像の切り出し用キャンバスを作成できませんでした');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+
+  await page.render({
+    canvas,
+    viewport,
+    transform: [1, 0, 0, 1, -box.left, -box.top],
+  }).promise;
+
+  let imageDataUrl = canvas.toDataURL('image/png');
+  if (imageDataUrl.length > 350_000) {
+    imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  }
+  canvas.width = 0;
+  canvas.height = 0;
+
+  return { imageDataUrl, width, height };
 }

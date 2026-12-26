@@ -1,8 +1,14 @@
 import type { ChatRequest, EndpointId, EndpointInfo, ModelInfo, RemoteEndpointId, StreamEvent } from '../../types/index';
 import { applyEmbeddingPrefix } from '../rag/vector';
-import { buildChatMessages, DEFAULT_CONTEXT_LENGTH, effectiveMaxTokens, webLlmMaxTokens } from './prompts';
+import { browserLlmMaxTokens, buildChatMessages, DEFAULT_CONTEXT_LENGTH, effectiveMaxTokens } from './prompts';
 import { extractErrorMessage, parseChatStream, STREAM_ERROR_CODES } from './streamParser';
-import { DEFAULT_WEBLLM_MODEL_ID, getCuratedWebLlmModels, isWebGpuSupported, streamWebLlmChat, WEBLLM_CONTEXT_LENGTH } from './webllm';
+import {
+  BROWSER_LLM_CONTEXT_LENGTH,
+  DEFAULT_BROWSER_LLM_MODEL_ID,
+  getCuratedBrowserLlmModels,
+  isWebGpuSupported,
+  streamBrowserLlmChat,
+} from './browserLlm';
 
 /** Base path of the local proxy (same origin as the app). */
 export const API_BASE = '/api';
@@ -31,27 +37,27 @@ async function readErrorMessage(res: Response): Promise<string> {
   }
 }
 
-/** The in-browser WebLLM pseudo-endpoint (no server involved). */
-export function getWebLlmEndpoint(): EndpointInfo {
+/** The in-browser Transformers.js VLM/LLM pseudo-endpoint (no server involved). */
+export function getBrowserLlmEndpoint(): EndpointInfo {
   const reachable = isWebGpuSupported();
   const info: EndpointInfo = {
-    id: 'webllm',
-    label: 'ブラウザ内蔵 (WebLLM)',
+    id: 'browser',
+    label: 'ブラウザ内蔵 (Transformers.js)',
     baseUrl: 'browser://webgpu',
     reachable,
-    models: getCuratedWebLlmModels(),
+    models: getCuratedBrowserLlmModels(),
   };
   if (!reachable) info.error = 'このブラウザは WebGPU に対応していません';
   return info;
 }
 
 /**
- * Lists the in-browser WebLLM endpoint followed by the local servers found by
- * the proxy. Without the Node proxy (static hosting) the remote endpoints are
- * returned as unreachable stubs, so WebLLM keeps working standalone.
+ * Lists the in-browser Transformers.js endpoint followed by the local servers
+ * found by the proxy. Without the Node proxy (static hosting) the remote
+ * endpoints are returned as unreachable stubs, so browser mode works standalone.
  */
 export async function discoverEndpoints(signal?: AbortSignal): Promise<EndpointInfo[]> {
-  const webllm = getWebLlmEndpoint();
+  const browser = getBrowserLlmEndpoint();
   let discovered: EndpointInfo[] = [];
   let remoteError: string | null = null;
   try {
@@ -70,7 +76,7 @@ export async function discoverEndpoints(signal?: AbortSignal): Promise<EndpointI
     if (found) return found;
     return { id, ...REMOTE_ENDPOINT_STUBS[id], reachable: false, models: [], error: remoteError ?? '未検出' };
   });
-  return [webllm, ...remote];
+  return [browser, ...remote];
 }
 
 /**
@@ -122,19 +128,19 @@ export function pickDefaultModels(endpoints: EndpointInfo[]): {
   embeddingEndpointId: EndpointId | null;
   embeddingModelId: string | null;
 } {
-  // Standalone default: the in-browser model, no GPU embeddings (BM25 only).
-  const webllm = endpoints.find((e) => e.id === 'webllm');
-  if (webllm?.reachable) {
-    const chats = webllm.models.filter((m) => m.kind === 'chat');
-    const chosen = chats.find((m) => m.id === DEFAULT_WEBLLM_MODEL_ID) ?? chats.find((m) => m.recommended) ?? chats[0];
-    if (chosen) return { endpointId: 'webllm', chatModelId: chosen.id, embeddingEndpointId: null, embeddingModelId: null };
+  // Standalone default: the in-browser VLM/LLM model, no GPU embeddings (BM25 only).
+  const browser = endpoints.find((e) => e.id === 'browser');
+  if (browser?.reachable) {
+    const chats = browser.models.filter((m) => m.kind === 'chat');
+    const chosen = chats.find((m) => m.id === DEFAULT_BROWSER_LLM_MODEL_ID) ?? chats.find((m) => m.recommended) ?? chats[0];
+    if (chosen) return { endpointId: 'browser', chatModelId: chosen.id, embeddingEndpointId: null, embeddingModelId: null };
   }
 
   const rank = (id: EndpointId) => {
     const i = (ENDPOINT_ORDER as EndpointId[]).indexOf(id);
     return i < 0 ? ENDPOINT_ORDER.length : i;
   };
-  const reachable = endpoints.filter((e) => e.reachable && e.id !== 'webllm').sort((a, b) => rank(a.id) - rank(b.id));
+  const reachable = endpoints.filter((e) => e.reachable && e.id !== 'browser').sort((a, b) => rank(a.id) - rank(b.id));
 
   let best: { endpointId: EndpointId; model: ModelInfo; score: number; order: number } | null = null;
   let order = 0;
@@ -171,8 +177,8 @@ export async function embedTexts(
   kind: 'document' | 'query',
   signal?: AbortSignal,
 ): Promise<Float32Array[]> {
-  if (endpointId === 'webllm') {
-    throw new Error('WebLLM（ブラウザ内蔵）モードは GPU 埋め込みを実行しません。検索は BM25 のみで行います。埋め込みにはローカルサーバー（LM Studio / Ollama など）のモデルを選択してください。');
+  if (endpointId === 'browser') {
+    throw new Error('ブラウザ内蔵（Transformers.js）モードは GPU 埋め込みを実行しません。検索は BM25 のみで行います。埋め込みにはローカルサーバー（LM Studio / Ollama など）のモデルを選択してください。');
   }
   if (texts.length === 0) return [];
   const input = texts.map((t) => applyEmbeddingPrefix(modelId, t, kind));
@@ -227,8 +233,8 @@ function abortEvent(): StreamEvent {
  * any token was produced, retries once with a reduced context budget.
  */
 export async function* streamChat(request: ChatRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> {
-  if (request.endpointId === 'webllm') {
-    yield* streamWebLlm(request, signal);
+  if (request.endpointId === 'browser') {
+    yield* streamBrowserLlm(request, signal);
     return;
   }
   let current = request;
@@ -300,22 +306,22 @@ export async function* streamChat(request: ChatRequest, signal: AbortSignal): As
   }
 }
 
-/** WebLLM path: in-browser generation within the model's fixed 4096-token window. */
-async function* streamWebLlm(request: ChatRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> {
+/** In-browser Transformers.js path (text + vision). */
+async function* streamBrowserLlm(request: ChatRequest, signal: AbortSignal): AsyncGenerator<StreamEvent> {
   const requested = request.contextLength;
   let contextLength =
     typeof requested === 'number' && Number.isFinite(requested) && requested > 0
-      ? Math.min(Math.floor(requested), WEBLLM_CONTEXT_LENGTH)
-      : WEBLLM_CONTEXT_LENGTH;
+      ? Math.min(Math.floor(requested), BROWSER_LLM_CONTEXT_LENGTH)
+      : BROWSER_LLM_CONTEXT_LENGTH;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const maxTokens = webLlmMaxTokens(contextLength, request.maxTokens);
+    const maxTokens = browserLlmMaxTokens(contextLength, request.maxTokens);
     const { messages } = buildChatMessages({ ...request, contextLength, maxTokens });
     let produced = false;
     let retryMessage: string | null = null;
     const enableThinking = !(request.isInitialSelectionExplain && request.explainStyle === 'concise');
-    for await (const ev of streamWebLlmChat(
+    for await (const ev of streamBrowserLlmChat(
       messages,
-      { modelId: request.modelId, temperature: request.temperature, maxTokens, ...(enableThinking ? {} : { enableThinking: false }) },
+      { modelId: request.modelId, temperature: request.temperature, maxTokens, enableThinking },
       signal,
     )) {
       if (ev.type === 'error' && !produced && attempt === 0 && ev.code !== STREAM_ERROR_CODES.ABORTED && isContextLengthError(ev.message)) {

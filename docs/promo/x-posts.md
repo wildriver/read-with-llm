@@ -11,7 +11,7 @@ X では日本語 1 文字が 2 カウントになるため、通常アカウン
 ```
 論文PDFの気になる段落をドラッグすると、右側でLLMが3〜5行で解説してくれるリーダーを作りました。
 
-回答の [p.17] みたいな引用を押すと、左のPDFの該当段落へ飛んでハイライトします。
+回答の [p.17] みたいな引用を押すと、左のPDFの該当段落へ飛んでハイライトします。数式や図を囲んで解説させることもできます。
 
 素のブラウザ（WebGPU）だけでも動き、大きいモデルを使いたいときはLM StudioやOllamaに切り替えられます。
 
@@ -33,7 +33,7 @@ https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072
 ### リプライ 2（リポジトリ、Chrome 拡張、記事）
 
 ```
-コードはこちら。React 19とweb-llmで、単体テスト277件。
+コードはこちら。React 19とTransformers.js v4で、単体テスト270件。
 https://github.com/wildriver/read-with-llm
 
 論文URLを送るだけのChrome拡張も作りました（ストア審査中）。
@@ -70,7 +70,7 @@ https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 ```
 動かし方は2通り。
 
-ブラウザ単体ならWebGPUで推論、検証済み10モデル（推奨Qwen3 4B）。
+ブラウザ単体ならTransformers.js v4で推論。Qwen3.5 4BなどVLM 5モデルで、数式や図を囲んで解説もできる。
 大きいモデルはLM Studio等につなぐ。
 
 262Kコンテキストで毎回全文を入れたら遅く、上位6チャンクだけ渡すハイブリッドRAGにしたら明確に速くなりました。

@@ -24,6 +24,15 @@ export interface SelectionPayload {
   sources: SourceSpan[];
 }
 
+export interface RegionSelectionPayload {
+  imageDataUrl: string;
+  width: number;
+  height: number;
+  page: number;
+  sources: SourceSpan[];
+  nearbyText?: string;
+}
+
 export interface UseLlmChatParams {
   documentId: string | null;
   index: DocumentIndex | null;
@@ -43,6 +52,7 @@ export interface UseLlmChatResult {
   setComposerDraft: React.Dispatch<React.SetStateAction<string>>;
   lastError: string | null;
   explainSelection: (selection: SelectionPayload) => Promise<void>;
+  explainRegion: (region: RegionSelectionPayload) => Promise<void>;
   quoteToDocumentChat: (selection: SelectionPayload) => void;
   sendMessage: (prompt: string) => Promise<void>;
   stopGeneration: () => void;
@@ -80,6 +90,7 @@ function makeSelectionTitle(text: string): string {
 
 function buildCleanHistory(
   messages: ChatMessage[],
+  scopeKind: Thread['scope']['kind'],
 ): Array<{ role: 'user' | 'assistant'; content: string }> {
   const history: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   for (const msg of messages) {
@@ -93,7 +104,10 @@ function buildCleanHistory(
   if (history.length > 0 && history[0]!.role === 'assistant') {
     history.unshift({
       role: 'user',
-      content: '選択した箇所を簡潔に解説してください。',
+      content:
+        scopeKind === 'region'
+          ? '囲んだ図・数式を解説してください。'
+          : '選択した箇所を簡潔に解説してください。',
     });
   }
   return history;
@@ -161,12 +175,14 @@ export function useLlmChat({
     const gen = ++loadGenRef.current;
 
     if (!documentId) {
+      threadsRef.current = [];
       setThreads([]);
       setActiveThreadId(null);
       return;
     }
 
     const defaultDocThread = makeDocumentThread(documentId);
+    threadsRef.current = [defaultDocThread];
     setThreads([defaultDocThread]);
     setActiveThreadId(defaultDocThread.id);
 
@@ -200,11 +216,13 @@ export function useLlmChat({
         });
 
         const docT = nextThreads.find((t) => t.scope.kind === 'document') ?? nextThreads[0]!;
+        threadsRef.current = nextThreads;
         setThreads(nextThreads);
         setActiveThreadId(docT.id);
       })
       .catch(() => {
         if (gen !== loadGenRef.current) return;
+        threadsRef.current = [defaultDocThread];
         setThreads([defaultDocThread]);
         setActiveThreadId(defaultDocThread.id);
       });
@@ -226,15 +244,13 @@ export function useLlmChat({
     ): Thread | null => {
       if (documentIdRef.current !== targetDocId) return null;
       let updatedThread: Thread | null = null;
-      setThreads((prev) => {
-        const next = prev.map((t) => {
-          if (t.id !== threadId) return t;
-          updatedThread = updater(t);
-          return updatedThread;
-        });
-        threadsRef.current = next;
-        return next;
+      const next = threadsRef.current.map((t) => {
+        if (t.id !== threadId) return t;
+        updatedThread = updater(t);
+        return updatedThread;
       });
+      threadsRef.current = next;
+      setThreads(next);
       return updatedThread;
     },
     [],
@@ -256,6 +272,13 @@ export function useLlmChat({
       if (!curSettings.chatModelId) {
         setLastError(
           'モデルが選択されていません。右上のモデル設定から接続先とモデルを確認してください。',
+        );
+        return;
+      }
+
+      if (thread.scope.kind === 'region' && curModel?.vision === 'no') {
+        setLastError(
+          `選択中のモデル（${curModel.displayName}）は画像入力（Vision）非対応です。ブラウザ内蔵 VLM（Qwen3.5 / Gemma 4）または LM Studio の Vision 対応モデルに切り替えてください。`,
         );
         return;
       }
@@ -288,7 +311,7 @@ export function useLlmChat({
       // Pause background embeddings while chat streams to avoid LM Studio Auto-Evict thrashing
       isPausedRef.current = true;
 
-      const history = buildCleanHistory(thread.messages);
+      const history = buildCleanHistory(thread.messages, thread.scope.kind);
       const now = Date.now();
       const userMessage: ChatMessage | null = options.appendUserMessage
         ? {
@@ -333,7 +356,7 @@ export function useLlmChat({
       try {
         // Retrieve relevant context from RAG index (gracefully handles indexing-in-progress)
         const effectiveContextLength =
-          curModel?.contextLength ?? (curSettings.endpointId === 'webllm' ? 4096 : undefined);
+          curModel?.contextLength ?? (curSettings.endpointId === 'browser' ? 8192 : undefined);
         const maxContextChars = estimateMaxContextChars(
           effectiveContextLength,
           curSettings.maxTokens,
@@ -342,7 +365,9 @@ export function useLlmChat({
         const retrievalQuery =
           thread.scope.kind === 'selection'
             ? `${thread.scope.text.slice(0, 600)}\n${userPrompt}`
-            : userPrompt;
+            : thread.scope.kind === 'region'
+              ? `${(thread.scope.nearbyText ?? '').slice(0, 600)}\n${userPrompt}`
+              : userPrompt;
 
         let retrieval: RetrieveResult = {
           modeUsed: 'bm25',
@@ -528,17 +553,61 @@ export function useLlmChat({
         updatedAt: now,
       };
 
-      setThreads((prev) => {
-        const docThreads = prev.filter((t) => t.scope.kind === 'document');
-        const selThreads = prev.filter((t) => t.scope.kind === 'selection');
-        const next = [...docThreads, newThread, ...selThreads];
-        threadsRef.current = next;
-        return next;
-      });
+      const prevSel = threadsRef.current;
+      const nextSel = [
+        ...prevSel.filter((t) => t.scope.kind === 'document'),
+        newThread,
+        ...prevSel.filter((t) => t.scope.kind !== 'document'),
+      ];
+      threadsRef.current = nextSel;
+      setThreads(nextSel);
       setActiveThreadId(newThread.id);
       void saveThread(newThread).catch(() => {});
 
       await runChatTurn(targetDocId, newThread, '選択した箇所をわかりやすく簡潔に解説してください。', {
+        isInitialSelectionExplain: true,
+        appendUserMessage: false,
+      });
+    },
+    [runChatTurn],
+  );
+
+  const explainRegion = useCallback(
+    async (region: RegionSelectionPayload) => {
+      const targetDocId = documentIdRef.current;
+      if (!targetDocId || !region.imageDataUrl) return;
+
+      const now = Date.now();
+      const newThread: Thread = {
+        id: makeId('reg'),
+        documentId: targetDocId,
+        scope: {
+          kind: 'region',
+          imageDataUrl: region.imageDataUrl,
+          width: region.width,
+          height: region.height,
+          page: region.page,
+          sources: region.sources,
+          ...(region.nearbyText ? { nearbyText: region.nearbyText } : {}),
+        },
+        title: `p.${region.page} 数式・図の解説`,
+        messages: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const prevReg = threadsRef.current;
+      const nextReg = [
+        ...prevReg.filter((t) => t.scope.kind === 'document'),
+        newThread,
+        ...prevReg.filter((t) => t.scope.kind !== 'document'),
+      ];
+      threadsRef.current = nextReg;
+      setThreads(nextReg);
+      setActiveThreadId(newThread.id);
+      void saveThread(newThread).catch(() => {});
+
+      await runChatTurn(targetDocId, newThread, '囲んだ数式・図の内容を読み取ってわかりやすく解説してください。', {
         isInitialSelectionExplain: true,
         appendUserMessage: false,
       });
@@ -634,7 +703,7 @@ export function useLlmChat({
   );
 
   const selectionThreads = useMemo(
-    () => threads.filter((t) => t.scope.kind === 'selection'),
+    () => threads.filter((t) => t.scope.kind === 'selection' || t.scope.kind === 'region'),
     [threads],
   );
 
@@ -654,6 +723,7 @@ export function useLlmChat({
     setComposerDraft,
     lastError,
     explainSelection,
+    explainRegion,
     quoteToDocumentChat,
     sendMessage,
     stopGeneration,

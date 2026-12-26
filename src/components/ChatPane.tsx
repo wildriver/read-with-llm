@@ -5,15 +5,19 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
+  Eye,
   Loader2,
   MapPin,
+  Maximize2,
+  Minimize2,
   RefreshCw,
+  Scan,
   Settings,
   Sparkles,
   Square,
   X,
 } from 'lucide-react';
-import type { EndpointId, SourceSpan, Thread, WebLlmStatus } from '../types';
+import type { BrowserLlmStatus, EndpointId, ModelInfo, SourceSpan, Thread } from '../types';
 import { MessageBubble } from './MessageBubble';
 import { ThreadListBar } from './ThreadListBar';
 
@@ -28,7 +32,8 @@ export interface ChatPaneProps {
   lastError: string | null;
   hasChatModel: boolean;
   endpointId: EndpointId;
-  webLlmStatus: WebLlmStatus;
+  browserLlmStatus: BrowserLlmStatus;
+  selectedChatModel?: ModelInfo | null;
   onComposerDraftChange: (value: string) => void;
   onSendMessage: (prompt: string) => void;
   onStopGeneration: () => void;
@@ -38,7 +43,7 @@ export interface ChatPaneProps {
   onJumpToSource: (sources: SourceSpan[], label?: string) => void;
   onClearError: () => void;
   onOpenSettings: () => void;
-  onPreloadWebLlm?: () => void;
+  onPreloadBrowserLlm?: () => void;
 }
 
 const SELECTION_FOLLOWUP_CHIPS = [
@@ -46,6 +51,13 @@ const SELECTION_FOLLOWUP_CHIPS = [
   '具体例で',
   '文書内の関連箇所は？',
   '前提知識を補足',
+];
+
+const REGION_FOLLOWUP_CHIPS = [
+  '数式の記号を一つずつ解説',
+  'もっと詳しく',
+  '直感的な意味は？',
+  '本文での位置づけは？',
 ];
 
 const DOCUMENT_STARTER_PROMPTS = [
@@ -65,7 +77,8 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
   lastError,
   hasChatModel,
   endpointId,
-  webLlmStatus,
+  browserLlmStatus,
+  selectedChatModel,
   onComposerDraftChange,
   onSendMessage,
   onStopGeneration,
@@ -75,16 +88,18 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
   onJumpToSource,
   onClearError,
   onOpenSettings,
-  onPreloadWebLlm,
+  onPreloadBrowserLlm,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const stickToBottomRef = useRef(true);
   const [quoteExpanded, setQuoteExpanded] = useState(false);
+  const [regionExpanded, setRegionExpanded] = useState(false);
 
   // Reset quote expand when switching threads
   useEffect(() => {
     setQuoteExpanded(false);
+    setRegionExpanded(false);
     stickToBottomRef.current = true;
   }, [activeThread?.id]);
 
@@ -131,20 +146,20 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
     }
   };
 
-  const isWebLlm = endpointId === 'webllm';
-  const webLlmPct = Math.min(100, Math.max(0, Math.round(webLlmStatus.progress * 100)));
+  const isBrowserLlm = endpointId === 'browser';
+  const browserLlmPct = Math.min(100, Math.max(0, Math.round(browserLlmStatus.progress * 100)));
 
-  const renderWebLlmNotice = () => {
-    if (!isWebLlm) return null;
+  const renderBrowserLlmNotice = () => {
+    if (!isBrowserLlm) return null;
 
-    if (!webLlmStatus.supported) {
+    if (!browserLlmStatus.supported) {
       return (
         <div className="mx-4 mt-3 rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-950 shadow-2xs">
           <div className="flex items-start gap-2.5">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="font-semibold">
-                このブラウザ環境では WebGPU（ブラウザ内蔵LLM）を利用できません
+                このブラウザ環境では WebGPU（ブラウザ内蔵 VLM/LLM）を利用できません
               </div>
               <p className="leading-relaxed text-amber-900/90">
                 古いブラウザや WebGPU 無効環境では単体動作に対応していません。Chrome / Edge / Safari の最新版を利用するか、ローカルの LM Studio / Ollama サーバへ切り替えてください。
@@ -165,40 +180,40 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
       );
     }
 
-    if (webLlmStatus.phase === 'loading') {
+    if (browserLlmStatus.phase === 'loading') {
       return (
         <div className="mx-4 mt-3 rounded-xl border border-indigo-200/80 bg-white p-3.5 text-xs shadow-2xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-stone-800">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
-              <span>ブラウザにモデルを読込中...</span>
+              <span>ブラウザにモデルを読込中 (Transformers.js / WebGPU)...</span>
             </div>
             <span className="font-mono text-[11px] font-semibold text-indigo-700">
-              {webLlmPct}%
+              {browserLlmPct}%
             </span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
-            初回のみダウンロードされ、2回目以降はオフラインで即起動します
+            初回のみダウンロードされ、2回目以降はブラウザキャッシュから即起動します
           </p>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
             <div
               className="h-full rounded-full bg-indigo-600 transition-all duration-200"
-              style={{ width: `${webLlmPct}%` }}
+              style={{ width: `${browserLlmPct}%` }}
             />
           </div>
-          {webLlmStatus.text && (
+          {browserLlmStatus.text && (
             <p
               className="mt-1.5 truncate font-mono text-[10.5px] text-stone-400"
-              title={webLlmStatus.text}
+              title={browserLlmStatus.text}
             >
-              {webLlmStatus.text}
+              {browserLlmStatus.text}
             </p>
           )}
         </div>
       );
     }
 
-    if (webLlmStatus.phase === 'error') {
+    if (browserLlmStatus.phase === 'error') {
       return (
         <div className="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-950 shadow-2xs">
           <div className="flex items-start gap-2.5">
@@ -208,13 +223,13 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
                 ブラウザ内蔵モデルの読み込みに失敗しました
               </div>
               <p className="break-words leading-relaxed text-rose-800">
-                {webLlmStatus.error || 'WebGPUメモリの不足またはネットワークエラーが発生しました。'}
+                {browserLlmStatus.error || 'WebGPUメモリの不足またはネットワークエラーが発生しました。'}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                {onPreloadWebLlm && (
+                {onPreloadBrowserLlm && (
                   <button
                     type="button"
-                    onClick={onPreloadWebLlm}
+                    onClick={onPreloadBrowserLlm}
                     className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-rose-800"
                   >
                     <RefreshCw className="h-3 w-3" />
@@ -245,7 +260,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
         <div className="flex h-11 shrink-0 items-center border-b border-stone-200/90 bg-white/95 px-4 text-xs font-medium text-stone-400">
           解説・チャット
         </div>
-        {renderWebLlmNotice()}
+        {renderBrowserLlmNotice()}
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
           <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-stone-400 shadow-2xs ring-1 ring-stone-200">
             <Sparkles className="h-5 w-5" />
@@ -254,7 +269,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
             左のペインでPDFを開くと質問・解説できます
           </p>
           <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-stone-500">
-            気になる箇所を選択すると簡潔な解説スレッドが開き、文書全体への質問と分けて整理できます。
+            気になる箇所を選択するか、数式・図を矩形で囲むと簡潔な解説スレッドが開き、文書全体への質問と分けて整理できます。
           </p>
         </div>
       </div>
@@ -263,9 +278,11 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
 
   const selectionScope =
     activeThread?.scope.kind === 'selection' ? activeThread.scope : null;
+  const regionScope =
+    activeThread?.scope.kind === 'region' ? activeThread.scope : null;
 
-  const hasWebLlmBanner =
-    isWebLlm && (!webLlmStatus.supported || webLlmStatus.phase === 'error');
+  const hasBrowserLlmBanner =
+    isBrowserLlm && (!browserLlmStatus.supported || browserLlmStatus.phase === 'error');
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-stone-50/95">
@@ -278,8 +295,94 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
         onDeleteThread={onDeleteThread}
       />
 
-      {/* WebLLM inline loading / unsupported / error status card */}
-      {renderWebLlmNotice()}
+      {/* Browser LLM inline loading / unsupported / error status card */}
+      {renderBrowserLlmNotice()}
+
+      {/* Pinned Region Card when viewing a cropped math/figure VLM thread */}
+      {regionScope && (
+        <div className="shrink-0 border-b border-stone-200/80 bg-white/90 px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onJumpToSource(
+                    regionScope.sources.length > 0
+                      ? regionScope.sources
+                      : [{ page: regionScope.page, rects: [] }],
+                    `数式・図 (p.${regionScope.page})`,
+                  )
+                }
+                className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
+                title="PDFの該当領域へジャンプしてハイライト"
+              >
+                <MapPin className="h-3 w-3" />
+                <span>p.{regionScope.page}</span>
+              </button>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500">
+                <Scan className="h-3 w-3 text-indigo-500" />
+                数式・図の VLM 解説
+              </span>
+              {selectedChatModel?.vision === 'yes' && (
+                <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                  <Eye className="h-2.5 w-2.5" />
+                  Vision
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setRegionExpanded((v) => !v)}
+              className="inline-flex items-center gap-0.5 text-[11px] text-stone-400 hover:text-stone-700"
+            >
+              {regionExpanded ? (
+                <>
+                  <Minimize2 className="h-3 w-3" />
+                  <span>縮小</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-3 w-3" />
+                  <span>拡大表示</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setRegionExpanded((v) => !v)}
+            className="mt-2 flex w-full justify-center overflow-hidden rounded-lg border border-stone-200 bg-white p-1.5 shadow-2xs transition-colors hover:border-indigo-300"
+            title={regionExpanded ? 'クリックで縮小' : 'クリックで拡大'}
+          >
+            <img
+              src={regionScope.imageDataUrl}
+              alt={`p.${regionScope.page} 選択領域`}
+              className={`w-auto rounded object-contain ${
+                regionExpanded ? 'max-h-72' : 'max-h-28'
+              }`}
+            />
+          </button>
+
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {REGION_FOLLOWUP_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={isStreaming}
+                onClick={() => {
+                  stickToBottomRef.current = true;
+                  onSendMessage(chip);
+                }}
+                className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-800 disabled:opacity-45"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Pinned Selection Card when viewing a selection deep-dive thread */}
       {selectionScope && (
@@ -373,15 +476,15 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
             ))}
 
             {/* Explicit JIT model load / waiting indicator before first token */}
-            {isStreaming && waitingForFirstToken && !(isWebLlm && webLlmStatus.phase === 'loading') && (
+            {isStreaming && waitingForFirstToken && !(isBrowserLlm && browserLlmStatus.phase === 'loading') && (
               <div className="flex items-center gap-2 rounded-xl border border-indigo-200/70 bg-indigo-50/60 px-3.5 py-2.5 text-xs text-indigo-800">
-                {isWebLlm ? (
+                {isBrowserLlm ? (
                   <Cpu className="h-3.5 w-3.5 animate-pulse text-indigo-600" />
                 ) : (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
                 )}
                 <span>
-                  {isWebLlm
+                  {isBrowserLlm
                     ? 'ブラウザ内蔵モデルで応答を生成中...'
                     : 'ローカルモデルを読み込み中・応答待ち...'}
                 </span>
@@ -422,7 +525,7 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
       </div>
 
       {/* Model / Error Banner */}
-      {(lastError || (!hasChatModel && !hasWebLlmBanner)) && (
+      {(lastError || (!hasChatModel && !hasBrowserLlmBanner)) && (
         <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-900">
           <div className="flex min-w-0 items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
@@ -463,9 +566,11 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
             onChange={(e) => onComposerDraftChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={
-              selectionScope
-                ? 'この選択箇所について追加で質問... (Enterで送信 / Shift+Enterで改行)'
-                : 'この文書について質問... (Enterで送信 / Shift+Enterで改行)'
+              regionScope
+                ? 'この数式・図について追加で質問... (Enterで送信 / Shift+Enterで改行)'
+                : selectionScope
+                  ? 'この選択箇所について追加で質問... (Enterで送信 / Shift+Enterで改行)'
+                  : 'この文書について質問... (Enterで送信 / Shift+Enterで改行)'
             }
             className="max-h-44 min-h-[36px] flex-1 resize-none bg-transparent px-1.5 py-1.5 text-[13.5px] leading-relaxed text-stone-800 placeholder:text-stone-400 focus:outline-none"
           />

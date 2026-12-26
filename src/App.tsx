@@ -4,7 +4,11 @@ import { ChatPane } from './components/ChatPane';
 import { HeaderBar } from './components/HeaderBar';
 import { PdfPane } from './components/PdfPane';
 import { SettingsModal } from './components/SettingsModal';
-import { useLlmChat, type SelectionPayload } from './hooks/useLlmChat';
+import {
+  useLlmChat,
+  type RegionSelectionPayload,
+  type SelectionPayload,
+} from './hooks/useLlmChat';
 import { useLlmSettings } from './hooks/useLlmSettings';
 import { usePdfDocument } from './hooks/usePdfDocument';
 import { useRagIndex } from './hooks/useRagIndex';
@@ -66,6 +70,14 @@ export const App: React.FC = () => {
     [chat],
   );
 
+  const handleExplainRegion = useCallback(
+    (region: RegionSelectionPayload) => {
+      setMobileTab('chat');
+      void chat.explainRegion(region);
+    },
+    [chat],
+  );
+
   const handleQuoteToDocumentChat = useCallback(
     (selection: SelectionPayload) => {
       setMobileTab('chat');
@@ -104,7 +116,7 @@ export const App: React.FC = () => {
             activeEndpoint={llmSettings.activeEndpoint}
             selectedChatModel={llmSettings.selectedChatModel}
             isDiscovering={llmSettings.isDiscovering}
-            webLlmStatus={llmSettings.webLlmStatus}
+            browserLlmStatus={llmSettings.browserLlmStatus}
             onSelectFile={(file) => void pdf.loadPdfFile(file)}
             onLoadUrl={(url) => void pdf.loadFromUrl(url)}
             isLoadingUrl={pdf.isLoadingUrl}
@@ -146,6 +158,7 @@ export const App: React.FC = () => {
             onSearchOpenChange={pdf.setSearchOpen}
             onSearchQueryChange={pdf.setSearchQuery}
             onExplainSelection={handleExplainSelection}
+            onExplainRegion={handleExplainRegion}
             onQuoteToDocumentChat={handleQuoteToDocumentChat}
             onClearError={pdf.clearError}
           />
@@ -162,7 +175,8 @@ export const App: React.FC = () => {
             lastError={chat.lastError}
             hasChatModel={Boolean(llmSettings.settings.chatModelId)}
             endpointId={llmSettings.settings.endpointId}
-            webLlmStatus={llmSettings.webLlmStatus}
+            browserLlmStatus={llmSettings.browserLlmStatus}
+            selectedChatModel={llmSettings.selectedChatModel}
             onComposerDraftChange={chat.setComposerDraft}
             onSendMessage={(prompt) => void chat.sendMessage(prompt)}
             onStopGeneration={chat.stopGeneration}
@@ -172,7 +186,7 @@ export const App: React.FC = () => {
             onJumpToSource={handleJumpToSource}
             onClearError={chat.clearError}
             onOpenSettings={() => setSettingsOpen(true)}
-            onPreloadWebLlm={() => void llmSettings.preloadWebLlm()}
+            onPreloadBrowserLlm={() => void llmSettings.preloadBrowserLlm()}
           />
         }
       />
@@ -184,13 +198,13 @@ export const App: React.FC = () => {
         isDiscovering={llmSettings.isDiscovering}
         discoveryError={llmSettings.discoveryError}
         hasDocument={Boolean(pdf.documentId)}
-        webLlmStatus={llmSettings.webLlmStatus}
+        browserLlmStatus={llmSettings.browserLlmStatus}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={llmSettings.updateSettings}
         onRefreshModels={() => void llmSettings.refreshModels()}
         onRetryEmbeddings={rag.retryEmbeddings}
-        onPreloadWebLlm={() => void llmSettings.preloadWebLlm()}
-        onUnloadWebLlm={() => void llmSettings.unloadWebLlm()}
+        onPreloadBrowserLlm={() => void llmSettings.preloadBrowserLlm()}
+        onUnloadBrowserLlm={() => void llmSettings.unloadBrowserLlm()}
       />
     </>
   );

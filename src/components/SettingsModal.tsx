@@ -15,13 +15,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import type {
+  BrowserLlmStatus,
   EndpointId,
   EndpointInfo,
   ExplainStyle,
   LlmSettings,
   ModelInfo,
   RagMode,
-  WebLlmStatus,
 } from '../types';
 
 export interface SettingsModalProps {
@@ -31,13 +31,13 @@ export interface SettingsModalProps {
   isDiscovering: boolean;
   discoveryError: string | null;
   hasDocument: boolean;
-  webLlmStatus: WebLlmStatus;
+  browserLlmStatus: BrowserLlmStatus;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<LlmSettings>) => void;
   onRefreshModels: () => void;
   onRetryEmbeddings: () => void;
-  onPreloadWebLlm: () => void;
-  onUnloadWebLlm: () => void;
+  onPreloadBrowserLlm: () => void;
+  onUnloadBrowserLlm: () => void;
 }
 
 const MAX_TOKEN_OPTIONS = [512, 1024, 2048, 4096, 8192];
@@ -75,13 +75,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isDiscovering,
   discoveryError,
   hasDocument,
-  webLlmStatus,
+  browserLlmStatus,
   onClose,
   onUpdateSettings,
   onRefreshModels,
   onRetryEmbeddings,
-  onPreloadWebLlm,
-  onUnloadWebLlm,
+  onPreloadBrowserLlm,
+  onUnloadBrowserLlm,
 }) => {
   const [showImageModels, setShowImageModels] = useState(false);
 
@@ -94,13 +94,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  const webLlmEndpoint = useMemo(
-    () => endpoints.find((ep) => ep.id === 'webllm') ?? null,
+  const browserLlmEndpoint = useMemo(
+    () => endpoints.find((ep) => ep.id === 'browser') ?? null,
     [endpoints],
   );
 
   const remoteEndpoints = useMemo(
-    () => endpoints.filter((ep) => ep.id !== 'webllm'),
+    () => endpoints.filter((ep) => ep.id !== 'browser'),
     [endpoints],
   );
 
@@ -109,10 +109,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     [endpoints, settings.endpointId],
   );
 
-  const isWebLlmSelected = settings.endpointId === 'webllm';
+  const isBrowserLlmSelected = settings.endpointId === 'browser';
 
   const remoteChatModelOptions = useMemo(() => {
-    if (!activeEndpoint || activeEndpoint.id === 'webllm') return [];
+    if (!activeEndpoint || activeEndpoint.id === 'browser') return [];
     return activeEndpoint.models.filter((m) => {
       if (m.kind === 'embedding') return false;
       if (!showImageModels && (m.kind === 'image' || /-t2i\b/i.test(m.id))) {
@@ -137,16 +137,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!open) return null;
 
-  const webLlmModels = webLlmEndpoint?.models ?? [];
-  const webLlmPct = Math.min(100, Math.max(0, Math.round(webLlmStatus.progress * 100)));
-  const isSelectedWebLlmLoaded =
-    isWebLlmSelected &&
-    webLlmStatus.phase === 'ready' &&
-    webLlmStatus.modelId === settings.chatModelId;
-  const hasLoadedWebLlm =
-    webLlmStatus.phase === 'ready' ||
-    webLlmStatus.phase === 'loading' ||
-    Boolean(webLlmStatus.modelId);
+  const browserLlmModels = browserLlmEndpoint?.models ?? [];
+  const browserLlmPct = Math.min(100, Math.max(0, Math.round(browserLlmStatus.progress * 100)));
+  const isSelectedBrowserLlmLoaded =
+    isBrowserLlmSelected &&
+    browserLlmStatus.phase === 'ready' &&
+    browserLlmStatus.modelId === settings.chatModelId;
+  const hasLoadedBrowserLlm =
+    browserLlmStatus.phase === 'ready' ||
+    browserLlmStatus.phase === 'loading' ||
+    Boolean(browserLlmStatus.modelId);
 
   const selectedEmbeddingValue = !settings.enableEmbeddings
     ? '__disabled__'
@@ -158,8 +158,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onUpdateSettings({ endpointId: epId });
   };
 
-  const handleWebLlmModelSelect = (modelId: string) => {
-    onUpdateSettings({ endpointId: 'webllm', chatModelId: modelId });
+  const handleBrowserLlmModelSelect = (modelId: string) => {
+    onUpdateSettings({ endpointId: 'browser', chatModelId: modelId });
   };
 
   const handleEmbeddingSelect = (val: string) => {
@@ -190,7 +190,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const selectedRemoteChatInfo =
-    !isWebLlmSelected && activeEndpoint
+    !isBrowserLlmSelected && activeEndpoint
       ? activeEndpoint.models.find((m) => m.id === settings.chatModelId)
       : undefined;
 
@@ -230,10 +230,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Scrollable Body */}
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 text-xs">
-          {/* Section 1: Standalone WebLLM (No external software needed) */}
+          {/* Section 1: Standalone Transformers.js VLM/LLM (No external software needed) */}
           <section
             className={`rounded-2xl border p-4 transition-colors ${
-              isWebLlmSelected
+              isBrowserLlmSelected
                 ? 'border-indigo-300 bg-indigo-50/35 ring-1 ring-indigo-100'
                 : 'border-stone-200 bg-stone-50/50'
             }`}
@@ -242,9 +242,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white">
                   <Sparkles className="h-3 w-3" />
-                  単体動作（外部ソフト不要）
+                  単体動作（テキスト＋数式・図 VLM 対応）
                 </span>
-                {webLlmStatus.supported ? (
+                {browserLlmStatus.supported ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700">
                     <CheckCircle2 className="h-3 w-3" />
                     WebGPU対応
@@ -257,10 +257,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
 
-              {!isWebLlmSelected ? (
+              {!isBrowserLlmSelected ? (
                 <button
                   type="button"
-                  onClick={() => handleEndpointSelect('webllm')}
+                  onClick={() => handleEndpointSelect('browser')}
                   className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-50"
                 >
                   ブラウザ内蔵に切替
@@ -277,21 +277,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div>
                 <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-stone-900">
                   <Cpu className="h-4 w-4 text-indigo-600" />
-                  <span>ブラウザ内蔵 (WebLLM / WebGPU)</span>
+                  <span>ブラウザ内蔵 (Transformers.js / WebGPU)</span>
                 </h3>
                 <p className="mt-0.5 text-[11px] text-stone-500">
-                  外部アプリなしで即利用できます。初回のみモデルをダウンロードし、2回目以降はオフラインで即起動します。
+                  外部アプリなしでテキスト解説も数式・図の矩形 VLM 解説も完結します。初回のみモデルをダウンロードし、2回目以降はキャッシュから起動します。
                 </p>
               </div>
             </div>
 
-            {/* Curated WebLLM chat models */}
+            {/* Curated Transformers.js VLM/LLM models */}
             <div className="mt-3 space-y-1.5">
-              {webLlmModels.map((m) => {
-                const isSelected = isWebLlmSelected && settings.chatModelId === m.id;
+              {browserLlmModels.map((m) => {
+                const isSelected = isBrowserLlmSelected && settings.chatModelId === m.id;
                 const isLoaded =
                   m.loaded === true ||
-                  (webLlmStatus.phase === 'ready' && webLlmStatus.modelId === m.id);
+                  (browserLlmStatus.phase === 'ready' && browserLlmStatus.modelId === m.id);
                 const vramLabel = formatVramMb(m.vramMb);
                 const ctxLabel = formatContextLength(m.contextLength);
 
@@ -299,7 +299,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => handleWebLlmModelSelect(m.id)}
+                    onClick={() => handleBrowserLlmModelSelect(m.id)}
                     className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
                       isSelected
                         ? 'border-indigo-400 bg-white shadow-2xs ring-1 ring-indigo-200'
@@ -316,6 +316,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             推奨
                           </span>
                         )}
+                        {m.vision === 'yes' && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-200/80">
+                            <Eye className="h-2.5 w-2.5" />
+                            Vision対応
+                          </span>
+                        )}
                         {isLoaded && (
                           <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200/80">
                             ロード済み
@@ -325,7 +331,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-stone-500">
                         {vramLabel && (
                           <span className="rounded bg-stone-100 px-1.5 py-0.5 font-medium text-stone-700">
-                            VRAM {vramLabel}
+                            DL {vramLabel}
                           </span>
                         )}
                         {m.params && (
@@ -357,33 +363,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 disabled={
-                  !webLlmStatus.supported ||
-                  !isWebLlmSelected ||
-                  webLlmStatus.phase === 'loading' ||
-                  isSelectedWebLlmLoaded ||
+                  !browserLlmStatus.supported ||
+                  !isBrowserLlmSelected ||
+                  browserLlmStatus.phase === 'loading' ||
+                  isSelectedBrowserLlmLoaded ||
                   !settings.chatModelId
                 }
-                onClick={onPreloadWebLlm}
+                onClick={onPreloadBrowserLlm}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-stone-300"
               >
-                {webLlmStatus.phase === 'loading' ? (
+                {browserLlmStatus.phase === 'loading' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
                 <span>
-                  {isSelectedWebLlmLoaded
+                  {isSelectedBrowserLlmLoaded
                     ? 'プリロード済み'
-                    : webLlmStatus.phase === 'loading'
-                      ? `読込中 ${webLlmPct}%`
+                    : browserLlmStatus.phase === 'loading'
+                      ? `読込中 ${browserLlmPct}%`
                       : '今すぐプリロード'}
                 </span>
               </button>
 
               <button
                 type="button"
-                disabled={!hasLoadedWebLlm}
-                onClick={onUnloadWebLlm}
+                disabled={!hasLoadedBrowserLlm}
+                onClick={onUnloadBrowserLlm}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-medium text-stone-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -391,36 +397,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             </div>
 
-            {webLlmStatus.phase === 'loading' && (
+            {browserLlmStatus.phase === 'loading' && (
               <div className="mt-3 rounded-xl border border-indigo-200/80 bg-white p-3">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-medium text-stone-700">
                     モデルをダウンロード・初期化中...
                   </span>
                   <span className="font-mono font-semibold text-indigo-700">
-                    {webLlmPct}%
+                    {browserLlmPct}%
                   </span>
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
                   <div
                     className="h-full rounded-full bg-indigo-600 transition-all duration-200"
-                    style={{ width: `${webLlmPct}%` }}
+                    style={{ width: `${browserLlmPct}%` }}
                   />
                 </div>
-                {webLlmStatus.text && (
+                {browserLlmStatus.text && (
                   <p
                     className="mt-1 truncate font-mono text-[10.5px] text-stone-400"
-                    title={webLlmStatus.text}
+                    title={browserLlmStatus.text}
                   >
-                    {webLlmStatus.text}
+                    {browserLlmStatus.text}
                   </p>
                 )}
               </div>
             )}
 
-            {webLlmStatus.phase === 'error' && webLlmStatus.error && (
+            {browserLlmStatus.phase === 'error' && browserLlmStatus.error && (
               <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
-                {webLlmStatus.error}
+                {browserLlmStatus.error}
               </div>
             )}
           </section>
@@ -428,7 +434,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Section 2: Local LLM Server Integration */}
           <section
             className={`rounded-2xl border p-4 transition-colors ${
-              !isWebLlmSelected
+              !isBrowserLlmSelected
                 ? 'border-indigo-300 bg-indigo-50/25 ring-1 ring-indigo-100'
                 : 'border-stone-200 bg-stone-50/40'
             }`}
@@ -510,7 +516,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
 
             {/* Remote Server Chat Model Selector */}
-            {!isWebLlmSelected && (
+            {!isBrowserLlmSelected && (
               <div className="mt-3.5 space-y-2 border-t border-stone-200/70 pt-3">
                 <div className="flex items-center justify-between">
                   <label htmlFor="chat-model-select" className="font-semibold text-stone-800">
@@ -581,7 +587,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex items-start gap-2 rounded-xl border border-stone-200/80 bg-stone-50/80 px-3 py-2 text-[11px] leading-relaxed text-stone-600">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" />
               <span>
-                WebLLM 単体時は追加設定不要で <strong>BM25（日本語バイグラム対応）RAG</strong>{' '}
+                ブラウザ内蔵モード単体時は追加設定不要で <strong>BM25（日本語バイグラム対応）RAG</strong>{' '}
                 が即座に動作します。LM Studio 等で Embedding モデルを有効にするとハイブリッド RAG にアップグレードされます。
               </span>
             </div>
@@ -612,8 +618,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   <option value="__auto__">
                     自動{' '}
-                    {isWebLlmSelected
-                      ? '(WebLLM単体時はBM25のみ)'
+                    {isBrowserLlmSelected
+                      ? '(ブラウザ内蔵時はBM25のみ)'
                       : embeddingModelOptions.length === 0
                         ? '(未検出時はBM25のみ)'
                         : ''}
