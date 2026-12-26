@@ -3,6 +3,7 @@
   "name": "Read with LLM Launcher",
   "version": "0.1.0",
   "description": "閲覧中の論文ページやPDFリンクを1クリックで Read with LLM へ送る軽量ランチャー",
+  "homepage_url": "https://wildriver.github.io/read-with-llm/",
   "permissions": ["activeTab", "storage", "contextMenus"],
   "icons": {
     "16": "icons/icon-16.png",
