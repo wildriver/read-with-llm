@@ -18,7 +18,7 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-279_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 279 passed" />
+  <img src="https://img.shields.io/badge/Tests-282_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 282 passed" />
   <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
@@ -127,6 +127,7 @@
 | **Selection Auto-Explain & Follow-Ups** | Selecting text triggers a concise 3–5 line explanation automatically (toggleable in the header). Each selection creates its own thread for deep-dive follow-up questions |
 | **Boxed Math, Figure & Table VLM** | Use the **Box Math / Figure** toggle (or `Option`/`Alt` + drag) to crop up to 1024px (PNG, or JPEG above ~260 KB) and send it with same-page text and RAG excerpts to a VLM. Click `p.N` on the region card to highlight the exact box (blocks non-vision models before sending) |
 | **Document RAG & Citation Jump** | Ask whole-document questions NotebookLM-style. Clicking `[p.N]` jumps to the exact unrotated PDF coordinates (accurate across zoom and 90° rotations); unknown citation IDs are never turned into fake links |
+| **Export discussions to Markdown** | Use the download button at the top of the right pane to save the current thread or all conversations for this PDF. The combined `.md` file starts with document-wide Q&A, followed by discussions in page order, including selected passages, cropped images, and page citations. |
 | **Markdown, Math & Reasoning** | Supports GFM Markdown and LaTeX math via KaTeX. Model `<think>` / `reasoning_content` blocks collapse neatly |
 | **Local Persistence** | Stores extracted chunks, embeddings, and conversation threads in IndexedDB keyed by the PDF SHA-256 hash |
 
@@ -229,7 +230,7 @@ Serves on `http://127.0.0.1:4173` (configurable via `PORT`). The local API proxy
 
 ```bash
 npm run typecheck    # TypeScript checks for client + server
-npm test             # Vitest unit tests (9 files / 279 tests)
+npm test             # Vitest unit tests (10 files / 282 tests)
 npm run build:pages  # Static build for GitHub Pages
 npm run build        # Copy PDF.js assets + Vite build + server build
 ```

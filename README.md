@@ -18,7 +18,7 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-279_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 279 passed" />
+  <img src="https://img.shields.io/badge/Tests-282_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 282 passed" />
   <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
@@ -127,6 +127,7 @@
 | **選択から自動解説・深掘り** | PDF 上でテキストを選ぶと要点（3〜5 行）の解説を自動開始（「自動解説」スイッチで ON/OFF 可）。選択箇所ごとのスレッドで続けて質問可能 |
 | **数式・図・表の矩形 VLM 解説** | ツールバーの「数式・図を囲む」（または `Option`/`Alt`＋ドラッグ）で高解像度切り出し（最大 1024px、PNG 優先 / 約 260 KB 超は JPEG）し、同一ページ本文・RAG 抜粋とともに VLM へ送信。カード上の `p.N` から元の矩形へジャンプ可能（Vision 非対応モデル選択時は送信前ガード） |
 | **文書全体 RAG と引用ジャンプ** | 「文書全体に質問」から PDF 全体へ質問。回答の `[p.N]` バッジで該当ページへジャンプ・ハイライト（回転前 PDF 座標ベースのためズーム・90° 回転後も一致、未知 ID はリンク化せず保護） |
+| **会話をMarkdownで保存** | 右パネル上部のダウンロードボタンから「このPDFのすべての会話」または「今の会話のみ」を選択。一括保存では文書全体の質問と回答を先頭に、選択箇所ごとの議論をページ順に並べ、選択した原文、囲んだ画像、引用ページを1つの `.md` ファイルにまとめます。 |
 | **Markdown / 数式 / 思考表示** | GFM Markdown と LaTeX 数式（KaTeX）に対応。Qwen3 等の `<think>` / `reasoning_content` は折りたたみ表示 |
 | **ローカル永続化** | PDF の SHA-256 をキーに、チャンク・埋め込みベクトル・会話スレッドをブラウザ内 IndexedDB へ保存 |
 
@@ -229,7 +230,7 @@ npm start
 
 ```bash
 npm run typecheck    # クライアント + サーバの TypeScript 型チェック
-npm test             # Vitest 単体テスト（9 ファイル / 279 テスト）
+npm test             # Vitest 単体テスト（10 ファイル / 282 テスト）
 npm run build:pages  # GitHub Pages 向け静的ビルド
 npm run build        # PDF.js アセット配置 + Vite ビルド + サーバビルド
 ```
