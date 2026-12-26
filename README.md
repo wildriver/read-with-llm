@@ -27,7 +27,7 @@
 </p>
 
 <p>
-  <strong>PDF を左で読み、選んだ段落や囲んだ数式・図を右で即解説。深掘りチャットと <code>[p.N]</code> 引用ジャンプ RAG まで完結する 2 ペイン PDF リーダー。</strong>
+  <strong>PDF の数式や図を囲むだけで VLM が即解説。テキスト選択・深掘りチャット・<code>[p.N]</code> 引用ジャンプ RAG まで完結する 2 ペイン PDF リーダー。</strong>
 </p>
 
 <p>
@@ -44,16 +44,30 @@
 
 ---
 
-## デモ
+## デモ（LM Studio 版 &amp; ブラウザ単体版）
 
 <div align="center">
 
-<img src="docs/assets/demo-preview.gif" alt="Read with LLM デモ動画ハイライト（C-AAE 論文の URL 読込、選択解説、RAG 質問、17ページ目引用ジャンプ）" width="88%" />
+<p><strong>A. ローカル LLM サーバ連携（LM Studio / <code>gemma-4-26b-a4b-it</code> + ハイブリッド RAG）</strong></p>
+
+<img src="docs/assets/demo-preview.gif" alt="Read with LLM デモ A（LM Studio Gemma 4 26B で 6 ページ目の ADPCM 数式を囲んで VLM 解説、[p.6] と [p.17] へ引用ジャンプ）" width="88%" />
 
 <p>
   <sub>
-    C-AAE 論文（arXiv:2507.18072 / 18 ページ / 141 チャンク）を URL から読み込み、Abstract 選択の自動解説 → 文書全体 RAG 質問 → <code>[p.17]</code> Conclusion へジャンプしてハイライトする流れ（デモ推論: M4 Max 上の LM Studio / Gemma 4 26B）。
+    C-AAE 論文（arXiv:2507.18072 / 18 ページ / 141 チャンク）を URL から読み込み、6 ページ目の ADPCM 更新式を矩形で囲んで VLM 解説（LaTeX + <code>p.6</code> ハイライトジャンプ）→ 文書全体 RAG 質問 → <code>[p.17]</code> Conclusion ジャンプまで（M4 Max 上の LM Studio / <code>gemma-4-26b-a4b-it</code> + <code>nomic-embed-text-v1.5</code>）。
     <a href="https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072"><strong>ブラウザで同じ論文を開く →</strong></a>
+  </sub>
+</p>
+
+<br />
+
+<p><strong>B. ブラウザ単体モード（Transformers.js v4 / WebGPU・<code>Qwen3.5 4B VLM</code>）</strong></p>
+
+<img src="docs/assets/demo-browser-vlm.gif" alt="Read with LLM デモ B（ブラウザ単体の Qwen3.5 4B VLM で 6 ページ目の ADPCM 数式を囲んで解説、p.6 ハイライトジャンプ）" width="84%" />
+
+<p>
+  <sub>
+    外部ソフトなしでブラウザ内の WebGPU 上で <code>Qwen3.5 4B (VLM)</code> を動かし、同じ 6 ページ目の ADPCM 更新式（<code>526×43</code> px / 5.9 KB）を囲んで解説 → <code>p.6</code> バッジで元の数式矩形へジャンプ・ハイライト。
   </sub>
 </p>
 
@@ -93,9 +107,13 @@
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/promo/screenshots/07-region-vlm.png" alt="数式・図を囲むモードで ADPCM 更新式をブラウザ内蔵 Qwen3.5 4B VLM が解説" width="92%" /><br />
-      <sub><strong>7. 数式・図の矩形 VLM 解説（ブラウザ単体）</strong>：6 ページ目の ADPCM 更新式を囲んで <code>Qwen3.5 4B</code>（Transformers.js / WebGPU）で LaTeX 付き解説・<code>p.6</code> ハイライトジャンプ</sub>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/08-region-vlm-lmstudio.png" alt="数式・図を囲むモードで ADPCM 更新式を LM Studio の Gemma 4 26B VLM が解説" width="100%" /><br />
+      <sub><strong>7. 数式・図 VLM 解説（LM Studio）</strong>：6 ページ目の ADPCM 更新式を囲んで <code>Gemma 4 26B</code> が LaTeX 付き解説・<code>p.6</code> ジャンプ</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/07-region-vlm.png" alt="数式・図を囲むモードで ADPCM 更新式をブラウザ内蔵 Qwen3.5 4B VLM が解説" width="100%" /><br />
+      <sub><strong>8. 数式・図 VLM 解説（ブラウザ単体）</strong>：同じ数式を <code>Qwen3.5 4B</code>（Transformers.js / WebGPU）で解説・<code>p.6</code> ジャンプ</sub>
     </td>
   </tr>
 </table>

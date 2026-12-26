@@ -27,7 +27,7 @@
 </p>
 
 <p>
-  <strong>Read PDFs on the left, get instant LLM explanations on selected text or boxed equations/figures on the right. Deep-dive follow-ups and <code>[p.N]</code> citation-jump RAG in one 2-pane reader.</strong>
+  <strong>Box any equation or figure on a PDF for instant VLM explanations. Complete with text selection, deep-dive chat, and <code>[p.N]</code> citation-jump RAG in one 2-pane reader.</strong>
 </p>
 
 <p>
@@ -44,16 +44,30 @@
 
 ---
 
-## Demo
+## Demos (LM Studio &amp; Browser Standalone)
 
 <div align="center">
 
-<img src="docs/assets/demo-preview.gif" alt="Read with LLM demo highlight (loading C-AAE by URL, selection auto-explain, document RAG, and jumping to page 17 Conclusion)" width="88%" />
+<p><strong>A. Local LLM Server (LM Studio / <code>gemma-4-26b-a4b-it</code> + Hybrid RAG)</strong></p>
+
+<img src="docs/assets/demo-preview.gif" alt="Read with LLM Demo A (LM Studio Gemma 4 26B boxing the page 6 ADPCM equation, LaTeX explanation, and [p.17] citation jump)" width="88%" />
 
 <p>
   <sub>
-    Loading the C-AAE paper (arXiv:2507.18072 / 18 pages / 141 chunks) by URL → auto-explaining the selected Abstract → whole-document RAG Q&amp;A → clicking <code>[p.17]</code> to jump and highlight the Conclusion. (The app UI is currently Japanese; demo inference ran via LM Studio / Gemma 4 26B on an M4 Max.)
+    Loading C-AAE (arXiv:2507.18072 / 18 pages / 141 chunks) by URL → boxing the page 6 ADPCM update equation for a LaTeX VLM explanation with <code>p.6</code> highlight jump → whole-document RAG Q&amp;A → jumping to <code>[p.17]</code> Conclusion (M4 Max, LM Studio / <code>gemma-4-26b-a4b-it</code> + <code>nomic-embed-text-v1.5</code>). (The app UI is currently Japanese.)
     <a href="https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072"><strong>Open this paper in your browser →</strong></a>
+  </sub>
+</p>
+
+<br />
+
+<p><strong>B. Browser Standalone (Transformers.js v4 / WebGPU · <code>Qwen3.5 4B VLM</code>)</strong></p>
+
+<img src="docs/assets/demo-browser-vlm.gif" alt="Read with LLM Demo B (in-browser Qwen3.5 4B VLM boxing the page 6 ADPCM equation and jumping to p.6 highlight)" width="84%" />
+
+<p>
+  <sub>
+    Zero external software: running <code>Qwen3.5 4B (VLM)</code> directly on WebGPU inside the browser, boxing the same page 6 ADPCM equation (<code>526×43</code> px / 5.9 KB), explaining it in Japanese, and clicking <code>p.6</code> to highlight the exact box.
   </sub>
 </p>
 
@@ -93,9 +107,13 @@
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/promo/screenshots/07-region-vlm.png" alt="In-browser Qwen3.5 4B VLM explaining a boxed ADPCM equation on page 6" width="92%" /><br />
-      <sub><strong>7. Boxed Math &amp; Figure VLM Explanation (Browser Standalone)</strong>: Box the page 6 ADPCM equation for a LaTeX explanation with <code>Qwen3.5 4B</code> (Transformers.js / WebGPU) and <code>p.6</code> highlight jump</sub>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/08-region-vlm-lmstudio.png" alt="LM Studio Gemma 4 26B VLM explaining a boxed ADPCM equation on page 6" width="100%" /><br />
+      <sub><strong>7. Boxed Math VLM (LM Studio)</strong>: Page 6 ADPCM equation explained by <code>Gemma 4 26B</code> with LaTeX and <code>p.6</code> highlight jump</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/07-region-vlm.png" alt="In-browser Qwen3.5 4B VLM explaining a boxed ADPCM equation on page 6" width="100%" /><br />
+      <sub><strong>8. Boxed Math VLM (Browser Standalone)</strong>: Same equation explained by <code>Qwen3.5 4B</code> (Transformers.js / WebGPU) with <code>p.6</code> jump</sub>
     </td>
   </tr>
 </table>
