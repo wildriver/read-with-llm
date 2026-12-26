@@ -15,6 +15,12 @@
 
 ## インストール方法（Chrome / Edge / Arc / Brave）
 
+### 方法 1: Chrome ウェブストアからインストール
+
+- https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb （初回審査中・審査通過後に公開されます）
+
+### 方法 2: リポジトリから手動読み込み（開発者向け）
+
 1. このリポジトリをローカルへ取得します（`git clone` または ZIP 展開）。
 2. ブラウザのアドレスバーで拡張機能管理ページを開きます。
    - Chrome / Arc: `chrome://extensions`

@@ -56,9 +56,15 @@ Chrome 拡張を考えたとき、最初に浮かんだのは全部入りの形�
 
 ただ、Chrome 内蔵の PDF ビューアの中身（テキスト選択の DOM）は、拡張のコンテンツスクリプトから直接いじりにくいです。web-llm には拡張の Service Worker で推論させる仕組みもありますが、MV3 の Service Worker はアイドルになると止められるので、keep-alive のメッセージを送り続ける必要があります。数 GB のモデルを抱えたまま待たせるには向いていないと思います。
 
-なので、全部を拡張に入れるのはやめて、開いている論文の URL を Read with LLM の `?url=` に送るだけの MV3 ランチャー拡張を作り、リポジトリの `extension/` に入れました。ビルドは要りません。`chrome://extensions` でデベロッパーモードを ON にして、`extension` フォルダを読み込むだけです。権限は `activeTab`、`storage`、`contextMenus` の 3 つで、`host_permissions` は要求しません。
+なので、全部を拡張に入れるのはやめて、開いている論文の URL を Read with LLM の `?url=` に送るだけの MV3 ランチャー拡張を作り、リポジトリの `extension/` に入れました。ビルドは要りません。ストアを通さずに使うなら、`chrome://extensions` でデベロッパーモードを ON にして、`extension` フォルダを読み込むだけです。権限は `activeTab`、`storage`、`contextMenus` の 3 つで、`host_permissions` は要求しません。
 
 起動の方法は、ツールバーのアイコン、`Alt+Shift+R`、リンクやページの右クリックメニューの 3 通りです。arXiv の abs ページや OpenReview の forum ページを開いていれば、PDF の URL に直してから送ります。ACM DL、IEEE Xplore、Springer のような保護サイトでは、PDF を保存して左ペインにドロップしてください、という案内を出すようにしました（前の節の 403 がそのまま理由です）。送り先は、Web 版（GitHub Pages）、ローカルの `:5173`（`npm run dev`）と `:4173`（`npm start`）、任意の URL から選べるので、LM Studio につないだ手元の版にもそのまま飛べます。アイコンは SVG で一枚描いて、拡張とアプリの favicon で同じものを使っています。
+
+【画像を挿入: `docs/promo/screenshots/06-extension-popup.png`。キャプション「Chrome 拡張のポップアップ。arXiv の abs ページは PDF の URL に直して開き、ACM DL では保護サイトの案内を出す」】
+
+Chrome ウェブストアにも申請しました。いまは初回審査の待ち状態で、通過したら自動で公開される設定にしてあります。審査が終われば、次の URL から普通の拡張と同じようにインストールできます。
+
+https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 
 ## 技術スタックとこれから
 
@@ -66,13 +72,15 @@ React 19、TypeScript、Vite 8、Tailwind CSS v4 で作っていて、単体テ�
 
 - 公開ページ: https://wildriver.github.io/read-with-llm/
 - リポジトリ: https://github.com/wildriver/read-with-llm
+- Chrome 拡張: https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 - 題材の論文: Fujimoto, Hadano, Nakamura, Arakawa, "C-AAE: A Compressive Anonymizing AutoEncoder for Privacy-Preserving Activity Recognition on Edge Devices," ACM Transactions on Computing for Healthcare, Vol. 7, No. 30, pp. 1–26, 2026. https://dl.acm.org/doi/10.1145/3793553 （arXiv 版: https://arxiv.org/abs/2507.18072）
 
 ---
 
 ## 公開前チェック（申し送り。公開時にこの節は削除）
 
-- 【動画を挿入】と【画像を挿入】の 6 箇所を、note のエディタで実ファイルに差し替える。キャプションはそのまま使える。
+- 【動画を挿入】と【画像を挿入】の 7 箇所を、note のエディタで実ファイルに差し替える。キャプションはそのまま使える。
+- Chrome ウェブストアの掲載が審査を通って公開されたか、上の URL を開いて確かめてから記事を出す。公開済みなら、本文の「初回審査の待ち状態で、通過したら自動で公開される設定にしてあります。審査が終われば、」のくだりを「公開されています。」程度に書き換える。
 - 依頼メモにあった「MV3 Service Worker では WebGPU が動かせない」という説明は、現行の web-llm 0.2.89 に `ServiceWorkerMLCEngine`（拡張の Service Worker で推論する仕組み）があるため採用しなかった。代わりに、アイドル時に止められるので keep-alive が必要、という点を根拠にした（同梱の `extension_service_worker.d.ts` の `keepAliveMs` 引数で確認）。
 - C-AAE の数値（F1 0.883 対 0.903、0.0732 対 0.259）はツールの回答として引いたもので、MotionSense と PAMAP2 のどちらの結果かは本文で特定していない。公開前に論文の表と照合しておくとよい。
 - arXiv 版の著者欄は 3 名で、ACM 版の書誌（4 名）と異なる。書誌は ACM 版に合わせた。

@@ -20,7 +20,9 @@
   </a>
   <img src="https://img.shields.io/badge/Tests-277_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 277 passed" />
   <img src="https://img.shields.io/badge/WebLLM-WebGPU-06b6d4?style=flat-square" alt="WebLLM / WebGPU" />
-  <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
+  <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
+    <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
+  </a>
   <img src="https://img.shields.io/badge/Stack-React_19_·_TypeScript_·_Vite_8-1e293b?style=flat-square" alt="React 19 · TypeScript · Vite 8" />
 </p>
 
@@ -166,9 +168,10 @@ A zero-build Manifest V3 launcher extension is bundled in [`extension/`](extensi
   <img src="docs/promo/screenshots/06-extension-popup.png" alt="Read with LLM Launcher Chrome extension popup (arXiv and ACM DL states)" width="84%" />
 </div>
 
+- **Chrome Web Store**: https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb *(pending initial review; will go live automatically upon approval)*
 - **Features**: Toolbar popup, `Alt+Shift+R` (`Option+Shift+R` on macOS), right-click context menus for links & pages, automatic `arXiv`/`OpenReview` PDF URL normalization, protected-site guidance (`ACM DL`, `IEEE Xplore`, `Springer`, `ScienceDirect`, `Nature`), and target switching (`Web App` / `Local :5173` / `Local :4173` / `Custom URL`)
 - **Minimal Permissions**: Only `activeTab`, `storage`, and `contextMenus` (no `host_permissions`, no browsing-history collection)
-- **Install (Chrome / Edge / Arc / Brave)**:
+- **Manual Install (for developers / Chrome / Edge / Arc / Brave)**:
   1. Open `chrome://extensions` and enable **Developer mode**
   2. Click **Load unpacked**
   3. Select the `extension` folder in this repository

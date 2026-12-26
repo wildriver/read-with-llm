@@ -15,6 +15,12 @@ A lightweight Manifest V3 launcher extension that sends the active paper tab or 
 
 ## Installation (Chrome / Edge / Arc / Brave)
 
+### Option 1: Install from the Chrome Web Store
+
+- https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb *(pending initial review; will go live automatically upon approval)*
+
+### Option 2: Load Unpacked from Repository (for Developers)
+
 1. Clone this repository or download and extract the ZIP archive.
 2. Open the extensions management page:
    - Chrome / Arc: `chrome://extensions`

@@ -20,7 +20,9 @@
   </a>
   <img src="https://img.shields.io/badge/Tests-277_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 277 passed" />
   <img src="https://img.shields.io/badge/WebLLM-WebGPU-06b6d4?style=flat-square" alt="WebLLM / WebGPU" />
-  <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
+  <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
+    <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
+  </a>
   <img src="https://img.shields.io/badge/Stack-React_19_·_TypeScript_·_Vite_8-1e293b?style=flat-square" alt="React 19 · TypeScript · Vite 8" />
 </p>
 
@@ -166,9 +168,10 @@ flowchart LR
   <img src="docs/promo/screenshots/06-extension-popup.png" alt="Read with LLM Launcher Chrome 拡張ポップアップ（arXiv タブと ACM DL タブの動作例）" width="84%" />
 </div>
 
+- **Chrome ウェブストア**: https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb （初回審査中・審査通過後に公開）
 - **主な機能**: ツールバークリック / `Alt+Shift+R` / 右クリックメニュー（「リンク / このページを Read with LLM で開く」）、`arXiv`・`OpenReview` の PDF URL 自動正規化、保護サイト警告と回避ボタン、起動先切替（`Web版` / `ローカル :5173` / `ローカル :4173` / `カスタム URL`）
 - **最小権限**: `activeTab` / `storage` / `contextMenus` のみ（`host_permissions` なし・閲覧履歴の収集なし）
-- **導入手順（Chrome / Edge / Arc / Brave）**:
+- **手動導入手順（開発者向け / Chrome / Edge / Arc / Brave）**:
   1. `chrome://extensions` を開き、右上の **「デベロッパー モード」** を ON にする
   2. **「パッケージ化されていない拡張機能を読み込む」** をクリックする
   3. このリポジトリの `extension` フォルダを選択する
