@@ -18,7 +18,7 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-270_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 270 passed" />
+  <img src="https://img.shields.io/badge/Tests-279_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 279 passed" />
   <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
@@ -195,7 +195,7 @@ A zero-build Manifest V3 launcher extension is bundled in [`extension/`](extensi
   <img src="docs/promo/screenshots/06-extension-popup.png" alt="Read with LLM Launcher Chrome extension popup (arXiv and ACM DL states)" width="84%" />
 </div>
 
-- **Chrome Web Store**: https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb *(pending initial review; will go live automatically upon approval)*
+- **Chrome Web Store**: https://chromewebstore.google.com/detail/read-with-llm-launcher/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 - **Features**: Toolbar popup, `Alt+Shift+R` (`Option+Shift+R` on macOS), right-click context menus for links & pages, automatic `arXiv`/`OpenReview` PDF URL normalization, protected-site guidance (`ACM DL`, `IEEE Xplore`, `Springer`, `ScienceDirect`, `Nature`), and target switching (`Web App` / `Local :5173` / `Local :4173` / `Custom URL`)
 - **Minimal Permissions**: Only `activeTab`, `storage`, and `contextMenus` (no `host_permissions`, no browsing-history collection)
 - **Manual Install (for developers / Chrome / Edge / Arc / Brave)**:
@@ -229,7 +229,7 @@ Serves on `http://127.0.0.1:4173` (configurable via `PORT`). The local API proxy
 
 ```bash
 npm run typecheck    # TypeScript checks for client + server
-npm test             # Vitest unit tests (9 files / 270 tests)
+npm test             # Vitest unit tests (9 files / 279 tests)
 npm run build:pages  # Static build for GitHub Pages
 npm run build        # Copy PDF.js assets + Vite build + server build
 ```

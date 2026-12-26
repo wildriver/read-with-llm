@@ -33,10 +33,10 @@ https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072
 ### リプライ 2（リポジトリ、Chrome 拡張、記事）
 
 ```
-コードはこちら。React 19とTransformers.js v4で、単体テスト270件。
+コードはこちら。React 19とTransformers.js v4で、単体テスト279件。
 https://github.com/wildriver/read-with-llm
 
-論文URLを送るだけのChrome拡張も作りました（ストア審査中）。
+論文URLを送るだけのChrome拡張も公開しました。
 https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 
 Gemma 4 26Bとブラウザ版の解説の違いはnoteに。
@@ -104,4 +104,3 @@ Chrome 拡張: https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolk
 - リプライ 1、2 と 5/5 以外では `arxiv.org` や `dl.acm.org` のようなドメインを書かない（X が自動でリンクにするため）。
 - 「個人を当てる精度」はユーザー認識精度のこと。低いほどプライバシーが守られている、という読み方を 2/5 の返信で聞かれたら補足する。動画の回答では MotionSense の値（25.9% から 7.32%）として `[p.10]` 付きで出ている。
 - 【note 記事の URL】は記事公開後に差し替える。
-- Chrome ウェブストアの掲載は初回審査中（通過後に自動公開）。投稿前にストアの URL を開いて公開済みか確かめる。公開済みなら、リプライ 2 の「（ストア審査中）」を消す。

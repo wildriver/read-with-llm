@@ -17,7 +17,7 @@
 
 ### 方法 1: Chrome ウェブストアからインストール
 
-- https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb （初回審査中・審査通過後に公開されます）
+- https://chromewebstore.google.com/detail/read-with-llm-launcher/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 
 ### 方法 2: リポジトリから手動読み込み（開発者向け）
 

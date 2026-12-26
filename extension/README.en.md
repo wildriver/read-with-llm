@@ -17,7 +17,7 @@ A lightweight Manifest V3 launcher extension that sends the active paper tab or 
 
 ### Option 1: Install from the Chrome Web Store
 
-- https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb *(pending initial review; will go live automatically upon approval)*
+- https://chromewebstore.google.com/detail/read-with-llm-launcher/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 
 ### Option 2: Load Unpacked from Repository (for Developers)
 

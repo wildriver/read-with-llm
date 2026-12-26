@@ -18,7 +18,7 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-270_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 270 passed" />
+  <img src="https://img.shields.io/badge/Tests-279_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 279 passed" />
   <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
@@ -195,7 +195,7 @@ flowchart LR
   <img src="docs/promo/screenshots/06-extension-popup.png" alt="Read with LLM Launcher Chrome 拡張ポップアップ（arXiv タブと ACM DL タブの動作例）" width="84%" />
 </div>
 
-- **Chrome ウェブストア**: https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb （初回審査中・審査通過後に公開）
+- **Chrome ウェブストア**: https://chromewebstore.google.com/detail/read-with-llm-launcher/kbkjohlkhgipdkjpbkpaiolkkeheaokb
 - **主な機能**: ツールバークリック / `Alt+Shift+R` / 右クリックメニュー（「リンク / このページを Read with LLM で開く」）、`arXiv`・`OpenReview` の PDF URL 自動正規化、保護サイト警告と回避ボタン、起動先切替（`Web版` / `ローカル :5173` / `ローカル :4173` / `カスタム URL`）
 - **最小権限**: `activeTab` / `storage` / `contextMenus` のみ（`host_permissions` なし・閲覧履歴の収集なし）
 - **手動導入手順（開発者向け / Chrome / Edge / Arc / Brave）**:
@@ -229,7 +229,7 @@ npm start
 
 ```bash
 npm run typecheck    # クライアント + サーバの TypeScript 型チェック
-npm test             # Vitest 単体テスト（9 ファイル / 270 テスト）
+npm test             # Vitest 単体テスト（9 ファイル / 279 テスト）
 npm run build:pages  # GitHub Pages 向け静的ビルド
 npm run build        # PDF.js アセット配置 + Vite ビルド + サーバビルド
 ```
