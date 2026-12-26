@@ -439,7 +439,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         )}
       </div>
 
-      {/* Right: RAG status + WebLLM live loading pill + low-text warning + auto-explain toggle + model button */}
+      {/* Right: RAG status + Browser LLM live loading pill + low-text warning + auto-explain toggle + model button */}
       <div className="flex shrink-0 items-center gap-2">
         {renderRagPill()}
 

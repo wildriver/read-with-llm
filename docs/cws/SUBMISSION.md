@@ -57,7 +57,7 @@ One-click lightweight launcher sending papers & PDF links to Read with LLM. arXi
 ■ Read with LLM 本体について
 左ペインで PDF を読み、気になる段落を選択すると右ペインで LLM が即座に簡素な解説を生成します。そのままチャットでの深掘りや、文書全体に対する RAG 質問と [p.N] 引用ページジャンプにも対応しています。
 
-・Web 版（インストール不要 / WebLLM + WebGPU）: https://wildriver.github.io/read-with-llm/
+・Web 版（インストール不要 / Transformers.js + WebGPU）: https://wildriver.github.io/read-with-llm/
 ・ソースコード（MIT License）: https://github.com/wildriver/read-with-llm
 
 ■ プライバシーと最小権限

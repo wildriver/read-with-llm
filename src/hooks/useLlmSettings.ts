@@ -138,11 +138,9 @@ function loadSavedSettings(): LlmSettings {
     if (!raw) return initialDefaults;
     const parsed = JSON.parse(raw) as Omit<Partial<LlmSettings>, 'endpointId'> & { endpointId?: string };
 
-    // Backward compatibility: migrate legacy 'webllm' endpoint & -MLC model IDs to 'browser' (Transformers.js)
-    const rawEndpoint = parsed.endpointId === 'webllm' ? 'browser' : parsed.endpointId;
     const endpointId: EndpointId =
-      rawEndpoint && VALID_ENDPOINTS.has(rawEndpoint as EndpointId)
-        ? (rawEndpoint as EndpointId)
+      parsed.endpointId && VALID_ENDPOINTS.has(parsed.endpointId as EndpointId)
+        ? (parsed.endpointId as EndpointId)
         : initialDefaults.endpointId;
 
     let chatModelId = typeof parsed.chatModelId === 'string' ? parsed.chatModelId : '';

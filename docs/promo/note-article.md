@@ -24,7 +24,7 @@ https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072
 
 ## ブラウザだけで動くモードと、ローカルサーバにつなぐモード
 
-デフォルトはブラウザ単体のモードで、`@huggingface/transformers` 4.3.2（Transformers.js v4）を使い、WebGPU と Web Worker でブラウザの中で推論します。外部ソフトは要りません。最初は `@mlc-ai/web-llm` 0.2.89 で作っていて、Qwen3 4B を推奨に 10 モデルを収録していました。乗り換えたのは、画像を読ませたかったからです。WebLLM のプリビルト一覧（173 モデル）を見ると、VLM（`ModelType.VLM`）は `Phi-3.5-vision-instruct` の 1 つだけでした。Transformers.js v4 なら、Qwen3.5 や Gemma 4 のような Vision-Language Model をそのままブラウザで動かせます。量子化は `q4f16` で、GPU が `shader-f16` に対応していなければ `q4` に自動で切り替えます。
+デフォルトはブラウザ単体のモードで、`@huggingface/transformers` 4.3.2（Transformers.js v4）を使い、WebGPU と Web Worker でブラウザの中で推論します。外部ソフトは要りません。Qwen3.5 や Gemma 4 のような Vision-Language Model をそのまま動かせるので、テキストだけでなく数式や図の画像もブラウザの中で処理できます。量子化は `q4f16` で、GPU が `shader-f16` に対応していなければ `q4` に自動で切り替えます。
 
 収録したのは Vision 対応の 5 モデルで、コンテキストはどれも 8,192 トークンです。推奨は `Qwen3.5 4B`（`onnx-community/Qwen3.5-4B-ONNX-OPT`、ダウンロード約 2.9 GB）。軽いものなら `Qwen3.5 2B`（約 1.5 GB）と `Qwen3.5 0.8B`（約 0.6 GB）、Gemma 4 系は `Gemma 4 E2B`（約 3.3 GB）と `Gemma 4 E4B`（約 5.0 GB）を選べます。モデルのダウンロードは初回だけで、2 回目以降はキャッシュから起動します。文書全体への質問に使う RAG は、BM25（日本語のバイグラムと英数字）で検索するので、追加の設定なしですぐ動きます。
 
@@ -64,11 +64,11 @@ URL からの読み込みは、相手のサイトしだいです。ACM DL の PD
 
 ## Chrome 拡張は、URL を送るだけのランチャーにした
 
-Chrome 拡張を考えたとき、最初に浮かんだのは全部入りの形でした。Side Panel と `host_permissions` を使えば、今見ているタブと連携しやすくなり、ACM DL のような保護のあるサイトにも届きやすくなるはずです。
+Chrome 拡張は、Side Panel に全部を入れる形ではなく、開いている論文の URL を Read with LLM の `?url=` に送るだけの MV3 ランチャーにしました。
 
-ただ、Chrome 内蔵の PDF ビューアの中身（テキスト選択の DOM）は、拡張のコンテンツスクリプトから直接いじりにくいです。推論を拡張の Service Worker に持たせる手もありますが、MV3 の Service Worker はアイドルになると止められます。数 GB の WebGPU モデルを抱えたまま待たせるには向いていないと思います。
+Chrome 内蔵の PDF ビューアの中身（テキスト選択の DOM）は拡張のコンテンツスクリプトから直接いじりにくく、MV3 の Service Worker もアイドルになると止められるため、数 GB の WebGPU モデルを抱える設計には向いていません。役割を URL の橋渡しに絞ったほうが軽く、権限も最小で済みます。
 
-なので、全部を拡張に入れるのはやめて、開いている論文の URL を Read with LLM の `?url=` に送るだけの MV3 ランチャー拡張を作り、リポジトリの `extension/` に入れました。ビルドは要りません。ストアを通さずに使うなら、`chrome://extensions` でデベロッパーモードを ON にして、`extension` フォルダを読み込むだけです。権限は `activeTab`、`storage`、`contextMenus` の 3 つで、`host_permissions` は要求しません。
+ランチャーはリポジトリの `extension/` に同梱していて、ビルドは要りません。ストアを通さずに使うなら、`chrome://extensions` でデベロッパーモードを ON にして、`extension` フォルダを読み込むだけです。権限は `activeTab`、`storage`、`contextMenus` の 3 つで、`host_permissions` は要求しません。
 
 起動の方法は、ツールバーのアイコン、`Alt+Shift+R`、リンクやページの右クリックメニューの 3 通りです。arXiv の abs ページや OpenReview の forum ページを開いていれば、PDF の URL に直してから送ります。ACM DL、IEEE Xplore、Springer のような保護サイトでは、PDF を保存して左ペインにドロップしてください、という案内を出すようにしました（前の節の 403 がそのまま理由です）。送り先は、Web 版（GitHub Pages）、ローカルの `:5173`（`npm run dev`）と `:4173`（`npm start`）、任意の URL から選べるので、LM Studio につないだ手元の版にもそのまま飛べます。アイコンは SVG で一枚描いて、拡張とアプリの favicon で同じものを使っています。
 

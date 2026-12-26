@@ -205,7 +205,7 @@ npm run build
 npm start
 ```
 
-Serves on `http://127.0.0.1:4173` (configurable via `PORT`). The local API proxy binds strictly to `127.0.0.1`, validates `Host` and `Origin`, enforces a 4 MiB body limit, blocks upstream redirects, and rejects proxy requests targeting `browser` (and legacy `webllm`) (HTTP 400).
+Serves on `http://127.0.0.1:4173` (configurable via `PORT`). The local API proxy binds strictly to `127.0.0.1`, validates `Host` and `Origin`, enforces a 4 MiB body limit, blocks upstream redirects, and rejects proxy requests targeting `browser` (HTTP 400).
 
 ### Verification Commands
 

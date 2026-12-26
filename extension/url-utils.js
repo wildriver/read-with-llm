@@ -12,7 +12,7 @@ export const DEFAULT_TARGETS = Object.freeze([
     label: 'Web版 (GitHub Pages)',
     shortLabel: 'Web版',
     baseUrl: 'https://wildriver.github.io/read-with-llm/',
-    description: 'インストール不要・ブラウザ単体 (WebLLM)',
+    description: 'インストール不要・ブラウザ単体 (WebGPU)',
   }),
   Object.freeze({
     id: 'local-dev',

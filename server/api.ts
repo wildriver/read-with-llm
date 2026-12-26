@@ -386,7 +386,7 @@ export function createApiHandler(options: ApiHandlerOptions = {}): (req: Incomin
         } catch {
           throw new HttpError(400, 'UNKNOWN_ENDPOINT', 'Malformed endpointId');
         }
-        if (endpointId === 'browser' || endpointId === 'webllm') {
+        if (endpointId === 'browser') {
           throw new HttpError(400, 'BROWSER_ONLY_ENDPOINT', `${endpointId} runs strictly in the browser (WebGPU) and cannot be proxied by the server`);
         }
         if (!getEndpoint(endpointId)) {

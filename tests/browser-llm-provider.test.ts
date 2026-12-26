@@ -310,7 +310,7 @@ describe('worker lifecycle with fake Worker', () => {
   });
 });
 
-describe('server proxy rejects browser & legacy webllm endpoints', () => {
+describe('server proxy rejects browser endpoint', () => {
   let server: http.Server;
   let port: number;
   const fetchMock = vi.fn();
@@ -350,8 +350,8 @@ describe('server proxy rejects browser & legacy webllm endpoints', () => {
     });
   }
 
-  it('returns 400 BROWSER_ONLY_ENDPOINT for both /browser and legacy /webllm', async () => {
-    for (const p of ['/api/llm/browser/chat', '/api/llm/browser/embeddings', '/api/llm/webllm/chat', '/api/llm/webllm/embeddings']) {
+  it('returns 400 BROWSER_ONLY_ENDPOINT for /browser endpoints', async () => {
+    for (const p of ['/api/llm/browser/chat', '/api/llm/browser/embeddings']) {
       const r = await post(p);
       expect(r.status, p).toBe(400);
       expect(JSON.parse(r.body).error.code).toBe('BROWSER_ONLY_ENDPOINT');
