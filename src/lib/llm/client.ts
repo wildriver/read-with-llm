@@ -14,8 +14,11 @@ import {
 export const API_BASE = '/api';
 
 const ENDPOINT_ORDER: RemoteEndpointId[] = ['lmstudio', 'ollama', 'llamacpp', 'vllm'];
+const DIRECT_PROBE_TIMEOUT_MS = 1800;
+const EMBEDDING_RE = /(embed|bge-|nomic-embed|e5-|text-embedding)/i;
+const IMAGE_RE = /(-t2i|image-gen|sdxl|flux|diffusion|imagen)/i;
 
-/** Mirrors `server/endpoints.ts`; used as unreachable stubs when the proxy is absent (static hosting). */
+/** Mirrors `server/endpoints.ts`; used for direct loopback fallback when the proxy is absent (static hosting). */
 const REMOTE_ENDPOINT_STUBS: Readonly<Record<RemoteEndpointId, { label: string; baseUrl: string }>> = {
   lmstudio: { label: 'LM Studio', baseUrl: 'http://127.0.0.1:1234' },
   ollama: { label: 'Ollama', baseUrl: 'http://127.0.0.1:11434' },
@@ -23,8 +26,170 @@ const REMOTE_ENDPOINT_STUBS: Readonly<Record<RemoteEndpointId, { label: string; 
   vllm: { label: 'vLLM / Muse', baseUrl: 'http://127.0.0.1:8000' },
 };
 
+const remoteTransport = new Map<RemoteEndpointId, 'proxy' | 'direct'>();
+
+export function resetRemoteTransports(): void {
+  remoteTransport.clear();
+}
+
+export function getRemoteTransport(endpointId: RemoteEndpointId): 'proxy' | 'direct' {
+  return remoteTransport.get(endpointId) ?? 'proxy';
+}
+
+function resolveRemoteUrl(endpointId: RemoteEndpointId, kind: 'chat' | 'embeddings'): string {
+  if (remoteTransport.get(endpointId) === 'direct') {
+    return `${REMOTE_ENDPOINT_STUBS[endpointId].baseUrl}${kind === 'chat' ? '/v1/chat/completions' : '/v1/embeddings'}`;
+  }
+  return `${API_BASE}/llm/${encodeURIComponent(endpointId)}/${kind}`;
+}
+
 function isRemoteEndpointId(id: unknown): id is RemoteEndpointId {
   return typeof id === 'string' && (ENDPOINT_ORDER as string[]).includes(id);
+}
+
+function asRecord(v: unknown): Record<string, unknown> | null {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+function asPositiveInt(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : undefined;
+}
+
+function classifyModelKind(id: string, type?: string): ModelInfo['kind'] {
+  const t = typeof type === 'string' ? type.toLowerCase() : '';
+  if (t === 'embedding' || t === 'embeddings' || EMBEDDING_RE.test(id)) return 'embedding';
+  if (IMAGE_RE.test(id)) return 'image';
+  if (t === 'llm' || t === 'vlm' || t === 'chat' || t === '') return 'chat';
+  return 'unknown';
+}
+
+function parseLmStudioNativeModels(json: unknown): ModelInfo[] | null {
+  const root = asRecord(json);
+  if (!root || !Array.isArray(root.models)) return null;
+  const models: ModelInfo[] = [];
+  for (const raw of root.models) {
+    const m = asRecord(raw);
+    if (!m) continue;
+    const key = typeof m.key === 'string' ? m.key : typeof m.id === 'string' ? m.id : null;
+    if (!key) continue;
+    const type = typeof m.type === 'string' ? m.type : undefined;
+    const loadedInstances = Array.isArray(m.loaded_instances) ? m.loaded_instances : null;
+    const firstInstance = loadedInstances && loadedInstances.length > 0 ? asRecord(loadedInstances[0]) : null;
+    const config = firstInstance ? asRecord(firstInstance.config) : null;
+    const capabilities = asRecord(m.capabilities);
+    const vision = capabilities && typeof capabilities.vision === 'boolean' ? (capabilities.vision ? 'yes' : 'no') : 'unknown';
+    const info: ModelInfo = {
+      endpointId: 'lmstudio',
+      id: key,
+      displayName: typeof m.display_name === 'string' && m.display_name ? m.display_name : key,
+      kind: classifyModelKind(key, type),
+      vision,
+      loaded: loadedInstances ? loadedInstances.length > 0 : null,
+    };
+    const ctx = config ? asPositiveInt(config.context_length) : undefined;
+    if (ctx !== undefined) info.contextLength = ctx;
+    const maxCtx = asPositiveInt(m.max_context_length);
+    if (maxCtx !== undefined) info.maxContextLength = maxCtx;
+    if (typeof m.params_string === 'string' && m.params_string) info.params = m.params_string;
+    models.push(info);
+  }
+  return models;
+}
+
+function parseOpenAiModels(endpointId: RemoteEndpointId, json: unknown): ModelInfo[] | null {
+  const root = asRecord(json);
+  if (!root) return null;
+  const list = Array.isArray(root.data) ? root.data : Array.isArray(root.models) ? root.models : null;
+  if (!list) return null;
+  const models: ModelInfo[] = [];
+  for (const raw of list) {
+    const m = asRecord(raw);
+    if (!m) continue;
+    const id = typeof m.id === 'string' ? m.id : typeof m.name === 'string' ? m.name : null;
+    if (!id) continue;
+    const type = typeof m.type === 'string' ? m.type : undefined;
+    const info: ModelInfo = {
+      endpointId,
+      id,
+      displayName: id,
+      kind: classifyModelKind(id, type),
+      vision: 'unknown',
+      loaded: null,
+    };
+    const maxLen = asPositiveInt(m.max_model_len);
+    if (maxLen !== undefined) info.maxContextLength = maxLen;
+    models.push(info);
+  }
+  return models;
+}
+
+function makeAbortError(signal?: AbortSignal): Error {
+  if (signal?.reason instanceof Error) return signal.reason;
+  const err = new Error('Discovery aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+async function fetchJsonWithTimeout(
+  url: string,
+  timeoutMs: number,
+  parentSignal?: AbortSignal,
+): Promise<{ ok: true; json: unknown } | { ok: false; error: string }> {
+  if (parentSignal?.aborted) throw makeAbortError(parentSignal);
+  const ac = new AbortController();
+  const onParentAbort = () => ac.abort(parentSignal?.reason);
+  parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: ac.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const text = await res.text();
+    try {
+      return { ok: true, json: JSON.parse(text) as unknown };
+    } catch {
+      return { ok: false, error: 'invalid JSON' };
+    }
+  } catch (err) {
+    if (parentSignal?.aborted) throw err instanceof Error ? err : makeAbortError(parentSignal);
+    if (ac.signal.aborted) return { ok: false, error: `timeout after ${timeoutMs}ms` };
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', onParentAbort);
+  }
+}
+
+async function probeDirectEndpoint(id: RemoteEndpointId, parentSignal?: AbortSignal): Promise<EndpointInfo> {
+  const stub = REMOTE_ENDPOINT_STUBS[id];
+  const base: Omit<EndpointInfo, 'reachable' | 'models'> = {
+    id,
+    label: stub.label,
+    baseUrl: stub.baseUrl,
+    transport: 'direct',
+  };
+  let nativeError: string | null = null;
+  if (id === 'lmstudio') {
+    const native = await fetchJsonWithTimeout(`${stub.baseUrl}/api/v1/models`, DIRECT_PROBE_TIMEOUT_MS, parentSignal);
+    if (native.ok) {
+      const models = parseLmStudioNativeModels(native.json);
+      if (models) return { ...base, reachable: true, models };
+      nativeError = 'unexpected JSON from /api/v1/models';
+    } else {
+      nativeError = native.error;
+    }
+  }
+  const res = await fetchJsonWithTimeout(`${stub.baseUrl}/v1/models`, DIRECT_PROBE_TIMEOUT_MS, parentSignal);
+  if (!res.ok) {
+    const error = nativeError && nativeError !== res.error ? `${res.error} (native: ${nativeError})` : res.error;
+    return { ...base, reachable: false, models: [], error };
+  }
+  const models = parseOpenAiModels(id, res.json);
+  if (!models) return { ...base, reachable: true, models: [], error: 'unexpected JSON from /v1/models' };
+  return { ...base, reachable: true, models };
 }
 
 async function readErrorMessage(res: Response): Promise<string> {
@@ -53,30 +218,41 @@ export function getBrowserLlmEndpoint(): EndpointInfo {
 
 /**
  * Lists the in-browser Transformers.js endpoint followed by the local servers
- * found by the proxy. Without the Node proxy (static hosting) the remote
- * endpoints are returned as unreachable stubs, so browser mode works standalone.
+ * found by the proxy. When the Node proxy is absent (static hosting such as
+ * GitHub Pages), probes the 4 fixed loopback URLs directly from the browser
+ * (requires CORS enabled on the local LLM server and browser permission).
  */
 export async function discoverEndpoints(signal?: AbortSignal): Promise<EndpointInfo[]> {
   const browser = getBrowserLlmEndpoint();
-  let discovered: EndpointInfo[] = [];
-  let remoteError: string | null = null;
   try {
+    if (signal?.aborted) throw makeAbortError(signal);
     const res = await fetch(`${API_BASE}/llm/discover`, { method: 'GET', signal, headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`モデル一覧の取得に失敗しました: ${await readErrorMessage(res)}`);
     // Static hosts often answer unknown paths with index.html (200): res.json() throws then.
     const json = (await res.json()) as { endpoints?: unknown } | null;
-    const list = json && Array.isArray(json.endpoints) ? (json.endpoints as EndpointInfo[]) : [];
-    discovered = list.filter((e) => e && typeof e === 'object' && isRemoteEndpointId(e.id) && Array.isArray(e.models));
+    if (!json || !Array.isArray(json.endpoints)) {
+      throw new Error('ローカルサーバー (/api) の応答形式が不正です');
+    }
+    const discovered = (json.endpoints as EndpointInfo[]).filter(
+      (e) => e && typeof e === 'object' && isRemoteEndpointId(e.id) && Array.isArray(e.models),
+    );
+    const remote = ENDPOINT_ORDER.map((id): EndpointInfo => {
+      remoteTransport.set(id, 'proxy');
+      const found = discovered.find((e) => e.id === id);
+      if (found) return { ...found, transport: 'proxy' };
+      return { id, ...REMOTE_ENDPOINT_STUBS[id], reachable: false, models: [], error: '未検出', transport: 'proxy' };
+    });
+    return [browser, ...remote];
   } catch (err) {
     if (signal?.aborted) throw err;
-    remoteError = `ローカルサーバー (/api) に接続できません: ${err instanceof Error ? err.message : String(err)}`;
   }
-  const remote = ENDPOINT_ORDER.map((id): EndpointInfo => {
-    const found = discovered.find((e) => e.id === id);
-    if (found) return found;
-    return { id, ...REMOTE_ENDPOINT_STUBS[id], reachable: false, models: [], error: remoteError ?? '未検出' };
-  });
-  return [browser, ...remote];
+
+  const directRemotes = await Promise.all(ENDPOINT_ORDER.map((id) => probeDirectEndpoint(id, signal)));
+  if (signal?.aborted) throw makeAbortError(signal);
+  for (const id of ENDPOINT_ORDER) {
+    remoteTransport.set(id, 'direct');
+  }
+  return [browser, ...directRemotes];
 }
 
 /**
@@ -182,12 +358,21 @@ export async function embedTexts(
   }
   if (texts.length === 0) return [];
   const input = texts.map((t) => applyEmbeddingPrefix(modelId, t, kind));
-  const res = await fetch(`${API_BASE}/llm/${encodeURIComponent(endpointId)}/embeddings`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ model: modelId, input }),
-    signal,
-  });
+  const isDirect = remoteTransport.get(endpointId) === 'direct';
+  let res: Response;
+  try {
+    res = await fetch(resolveRemoteUrl(endpointId, 'embeddings'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ model: modelId, input }),
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    const hint = isDirect ? '（LM Studio 側の CORS 有効化・ブラウザのローカルネットワーク許可、または npm run dev 起動を確認してください）' : '';
+    throw new Error(`埋め込みの取得に失敗しました: ${msg}${hint}`);
+  }
   if (!res.ok) throw new Error(`埋め込みの取得に失敗しました: ${await readErrorMessage(res)}`);
   const json = (await res.json()) as { data?: Array<{ embedding?: unknown; index?: number }> };
   const data = Array.isArray(json.data) ? json.data : null;
@@ -244,9 +429,11 @@ export async function* streamChat(request: ChatRequest, signal: AbortSignal): As
       return;
     }
     const { messages } = buildChatMessages(current);
+    const remoteId = current.endpointId as RemoteEndpointId;
+    const isDirect = remoteTransport.get(remoteId) === 'direct';
     let res: Response;
     try {
-      res = await fetch(`${API_BASE}/llm/${encodeURIComponent(current.endpointId)}/chat`, {
+      res = await fetch(resolveRemoteUrl(remoteId, 'chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({
@@ -260,7 +447,11 @@ export async function* streamChat(request: ChatRequest, signal: AbortSignal): As
       });
     } catch (err) {
       if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) yield abortEvent();
-      else yield { type: 'error', code: STREAM_ERROR_CODES.NETWORK_ERROR, message: err instanceof Error ? err.message : String(err) };
+      else {
+        const msg = err instanceof Error ? err.message : String(err);
+        const hint = isDirect ? '（LM Studio 側の CORS 有効化・ブラウザのローカルネットワーク許可、または npm run dev 起動を確認してください）' : '';
+        yield { type: 'error', code: STREAM_ERROR_CODES.NETWORK_ERROR, message: `${msg}${hint}` };
+      }
       return;
     }
 

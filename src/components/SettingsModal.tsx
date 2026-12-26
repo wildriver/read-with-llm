@@ -500,9 +500,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 truncate text-[10.5px] text-stone-400">
-                      {ep.baseUrl}
-                    </span>
+                    <div className="mt-1 flex w-full flex-wrap items-center gap-1.5">
+                      <span className="truncate text-[10.5px] text-stone-400">
+                        {ep.baseUrl}
+                      </span>
+                      {ep.reachable && ep.transport === 'direct' && (
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+                          直接接続 (CORS)
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -514,6 +521,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               )}
             </div>
+
+            {remoteEndpoints.length > 0 &&
+              remoteEndpoints.every((ep) => !ep.reachable && ep.transport === 'direct') && (
+                <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <div className="space-y-1">
+                    <p>
+                      GitHub Pages などの静的サイトから手元の LM Studio へ直接つなぐには、LM Studio の{' '}
+                      <strong>Server Settings → Enable CORS</strong>{' '}
+                      を有効にし、ブラウザのローカルネットワークアクセス許可を承認したうえで「再検出」を押してください。
+                    </p>
+                    <p className="text-[10.5px] text-amber-800/90">
+                      ※ LM Studio に 192.168.x.x 等が表示されていても、同一 PC なら 127.0.0.1:1234 でそのまま接続されます（Safari 等でブロックされる場合は npm run dev でローカル起動してください）。
+                    </p>
+                  </div>
+                </div>
+              )}
 
             {/* Remote Server Chat Model Selector */}
             {!isBrowserLlmSelected && (

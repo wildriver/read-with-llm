@@ -93,6 +93,7 @@ export interface EndpointInfo {
   reachable: boolean;
   models: ModelInfo[];
   error?: string;
+  transport?: 'proxy' | 'direct';
 }
 
 export type ThreadScope =

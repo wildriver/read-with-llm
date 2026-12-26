@@ -7,6 +7,8 @@ export {
   reducedContextLength,
   getBrowserLlmEndpoint,
   parseParamsBillions,
+  getRemoteTransport,
+  resetRemoteTransports,
   API_BASE,
 } from './client';
 export {

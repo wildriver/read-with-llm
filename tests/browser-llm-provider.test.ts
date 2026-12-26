@@ -20,8 +20,10 @@ import {
 import {
   discoverEndpoints,
   embedTexts,
+  getRemoteTransport,
   parseParamsBillions,
   pickDefaultModels,
+  resetRemoteTransports,
   streamChat,
 } from '../src/lib/llm/client';
 import { browserLlmMaxTokens, type PromptMessage } from '../src/lib/llm/prompts';
@@ -29,6 +31,7 @@ import { isReasoningIncomplete } from '../src/lib/llm/streamParser';
 import type { BrowserLlmStatus, ChatRequest, EndpointInfo, ModelInfo, StreamEvent } from '../src/types/index';
 
 afterEach(() => {
+  resetRemoteTransports();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -143,7 +146,142 @@ describe('pickDefaultModels & discoverEndpoints', () => {
     expect(eps.map((e) => e.id)).toEqual(['browser', 'lmstudio', 'ollama', 'llamacpp', 'vllm']);
     expect(eps[0]).toMatchObject({ id: 'browser', reachable: true });
     expect(eps[0]!.models).toHaveLength(5);
-    expect(eps.slice(1).every((e) => !e.reachable)).toBe(true);
+    expect(eps.slice(1).every((e) => !e.reachable && e.transport === 'direct')).toBe(true);
+  });
+
+  it('falls back to direct 127.0.0.1 LM Studio discovery and routes chat/embeddings directly', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calledUrls.push(url);
+        if (url === '/api/llm/discover') {
+          return new Response('<!doctype html><html></html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+        }
+        if (url === 'http://127.0.0.1:1234/api/v1/models') {
+          return new Response(
+            JSON.stringify({
+              models: [
+                {
+                  key: 'gemma-4-26b-a4b-it',
+                  display_name: 'Gemma 4 26B A4B',
+                  type: 'vlm',
+                  params_string: '26B-A4B',
+                  capabilities: { vision: true },
+                  max_context_length: 262144,
+                  loaded_instances: [{ config: { context_length: 32768 } }],
+                },
+                {
+                  key: 'text-embedding-nomic-embed-text-v1.5',
+                  type: 'embedding',
+                  loaded_instances: [],
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url === 'http://127.0.0.1:1234/v1/chat/completions') {
+          return new Response('data: {"choices":[{"delta":{"content":"direct"}}]}\n\ndata: [DONE]\n\n', {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        if (url === 'http://127.0.0.1:1234/v1/embeddings') {
+          return new Response(JSON.stringify({ data: [{ index: 0, embedding: [0.1, 0.2] }] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return Promise.reject(new TypeError('connection refused'));
+      }),
+    );
+
+    const eps = await discoverEndpoints();
+    const lm = eps.find((e) => e.id === 'lmstudio')!;
+    expect(lm.reachable).toBe(true);
+    expect(lm.transport).toBe('direct');
+    expect(getRemoteTransport('lmstudio')).toBe('direct');
+    expect(lm.models).toEqual([
+      {
+        endpointId: 'lmstudio',
+        id: 'gemma-4-26b-a4b-it',
+        displayName: 'Gemma 4 26B A4B',
+        kind: 'chat',
+        vision: 'yes',
+        loaded: true,
+        contextLength: 32768,
+        maxContextLength: 262144,
+        params: '26B-A4B',
+      },
+      {
+        endpointId: 'lmstudio',
+        id: 'text-embedding-nomic-embed-text-v1.5',
+        displayName: 'text-embedding-nomic-embed-text-v1.5',
+        kind: 'embedding',
+        vision: 'unknown',
+        loaded: false,
+      },
+    ]);
+
+    const chatEvents = await collect(
+      streamChat(
+        {
+          endpointId: 'lmstudio',
+          modelId: 'gemma-4-26b-a4b-it',
+          contextLength: 32768,
+          scope: { kind: 'document' },
+          userPrompt: 'hello',
+          history: [],
+          retrieval: { modeUsed: 'bm25', citations: [] },
+          explainStyle: 'concise',
+          temperature: 0.2,
+          maxTokens: 512,
+        },
+        new AbortController().signal,
+      ),
+    );
+    expect(chatEvents.some((e) => e.type === 'content')).toBe(true);
+
+    const vectors = await embedTexts('lmstudio', 'text-embedding-nomic-embed-text-v1.5', ['test'], 'query');
+    expect(vectors).toHaveLength(1);
+    expect(Array.from(vectors[0]!)).toEqual([expect.closeTo(0.1), expect.closeTo(0.2)]);
+    expect(calledUrls).toContain('http://127.0.0.1:1234/v1/chat/completions');
+    expect(calledUrls).toContain('http://127.0.0.1:1234/v1/embeddings');
+    expect(calledUrls).not.toContain('/api/llm/lmstudio/chat');
+    expect(calledUrls).not.toContain('/api/llm/lmstudio/embeddings');
+  });
+
+  it('uses proxy transport and skips direct probes when /api/llm/discover succeeds', async () => {
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calledUrls.push(url);
+        return new Response(
+          JSON.stringify({
+            endpoints: [
+              { id: 'lmstudio', label: 'LM Studio', baseUrl: 'http://127.0.0.1:1234', reachable: false, models: [], error: 'ECONNREFUSED' },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+
+    const eps = await discoverEndpoints();
+    expect(calledUrls).toEqual(['/api/llm/discover']);
+    expect(eps.slice(1).every((e) => e.transport === 'proxy')).toBe(true);
+    expect(getRemoteTransport('lmstudio')).toBe('proxy');
+  });
+
+  it('rejects immediately without probing 127.0.0.1 when signal is already aborted', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const ac = new AbortController();
+    ac.abort();
+    await expect(discoverEndpoints(ac.signal)).rejects.toThrow();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('refuses GPU embeddings in browser mode (BM25 only)', async () => {
