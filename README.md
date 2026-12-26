@@ -1,75 +1,174 @@
-# Read with LLM
+<div align="center">
 
-PDF を左ペインで読みながら、選択箇所の簡素な解説、深掘りチャット、文書全体への質問（ローカル簡易 RAG と引用ページジャンプ）を右ペインで行える 2 ペイン PDF リーダーです。
+<a href="https://wildriver.github.io/read-with-llm/">
+  <img src="docs/assets/hero-banner.png" alt="Read with LLM — 2ペイン ローカル LLM PDF リーダー" width="100%" />
+</a>
 
-- **Web 版（GitHub Pages、インストール不要）**: https://wildriver.github.io/read-with-llm/
-- **サンプル論文で今すぐ試す（C-AAE / arXiv:2507.18072）**: https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072
-- **リポジトリ**: https://github.com/wildriver/read-with-llm （MIT License）
+<br />
 
-**ブラウザ単体（WebLLM / WebGPU）** を標準とし、Mac と Windows のどちらでも追加ソフトなしで動作します。**Muse Glimmer 1.5（30B）** や **Qwen3.6 / 3.8**、**Gemma 4 26B** などの大型モデルを使いたい場合は、ローカル実行時に設定画面から **LM Studio / Ollama / `llama-server` / vLLM** へそのまま切り替えられます。
+<p>
+  <a href="https://wildriver.github.io/read-with-llm/">
+    <img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-4f46e5?style=flat-square&logo=githubpages&logoColor=white" alt="Live Demo" />
+  </a>
+  <a href="https://github.com/wildriver/read-with-llm/actions/workflows/deploy-pages.yml">
+    <img src="https://github.com/wildriver/read-with-llm/actions/workflows/deploy-pages.yml/badge.svg" alt="Deploy Pages" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
+  </a>
+  <img src="https://img.shields.io/badge/Tests-277_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 277 passed" />
+  <img src="https://img.shields.io/badge/WebLLM-WebGPU-06b6d4?style=flat-square" alt="WebLLM / WebGPU" />
+  <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
+  <img src="https://img.shields.io/badge/Stack-React_19_·_TypeScript_·_Vite_8-1e293b?style=flat-square" alt="React 19 · TypeScript · Vite 8" />
+</p>
 
-![C-AAE の Abstract を選択して自動解説と引用を表示した画面](docs/promo/screenshots/02-selection-explain.png)
+<p>
+  <strong>PDF を左で読み、選んだ段落を右で即解説。深掘りチャットと <code>[p.N]</code> 引用ジャンプ RAG まで完結する 2 ペイン PDF リーダー。</strong>
+</p>
 
-![文書全体への質問から 17 ページ目の Conclusion へジャンプしてハイライトした画面](docs/promo/screenshots/04-rag-citation-jump.png)
+<p>
+  <a href="https://wildriver.github.io/read-with-llm/"><strong>Web 版をすぐ開く</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072"><strong>サンプル論文 C-AAE で試す</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#chrome-拡張軽量ランチャー"><strong>Chrome 拡張ランチャー</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#ローカル開発と起動macos--windows-共通"><strong>ローカル開発</strong></a>
+</p>
 
-## 主な機能
+</div>
 
-- **リサイズ可能な 2 ペイン構成**: 左に PDF リーダー（`pdfjs-dist` 5.4.624、CMap と標準フォント、WASM をローカル同梱し日本語 PDF をオフライン表示）、右に解説とチャット。
-- **URL からの論文直接読み込み**: 空画面の URL 入力欄やヘッダーの「URLから開く」、さらに `?url=...` クエリパラメータから公開 PDF を直接開けます（arXiv の `abs` / `html` / `pdf` や OpenReview の `forum` URL は自動正規化）。
-- **選択から自動で簡素な解説、そのまま深掘りチャット**: PDF 上でテキストを選ぶと、自動で要点（3〜5 行）の解説が始まります（ヘッダーの「自動解説」スイッチで ON / OFF 切替可）。選択箇所ごとに独立したスレッドが作られ、クイック深掘りチップや自由入力で続けて質問できます。
-- **文書全体への質問（NotebookLM 風ローカル RAG）**: 「文書全体に質問」スレッドから PDF 全体に対して質問できます。回答内の `[p.N]` バッジをクリックすると、左ペインの該当ページへ移動して根拠箇所をハイライトします（ズームや 90° 回転後も回転前 PDF 座標ベースで一致します）。存在しない引用 ID はリンク化しません。
-- **Markdown と数式、思考プロセス表示**: GFM Markdown と LaTeX 数式（KaTeX）に対応。Qwen3 等の `<think>` / `reasoning_content` は折りたたみ表示します。
-- **ローカル永続化**: PDF の SHA-256 をキーに、抽出チャンク、埋め込みベクトル、会話スレッドをブラウザ内 IndexedDB に保存します。
+---
+
+## デモ
+
+<div align="center">
+
+<img src="docs/assets/demo-preview.gif" alt="Read with LLM デモ動画ハイライト（C-AAE 論文の URL 読込、選択解説、RAG 質問、17ページ目引用ジャンプ）" width="88%" />
+
+<p>
+  <sub>
+    C-AAE 論文（arXiv:2507.18072 / 18 ページ / 141 チャンク）を URL から読み込み、Abstract 選択の自動解説 → 文書全体 RAG 質問 → <code>[p.17]</code> Conclusion へジャンプしてハイライトする流れ（デモ推論: M4 Max 上の LM Studio / Gemma 4 26B）。
+    <a href="https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072"><strong>ブラウザで同じ論文を開く →</strong></a>
+  </sub>
+</p>
+
+</div>
+
+## スクリーンショット
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/01-landing.png" alt="起動画面と URL 直接読み込み" width="100%" /><br />
+      <sub><strong>1. 起動画面</strong>：ドラッグ＆ドロップ / URL 直接読込 / サンプル論文ボタン</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/02-selection-explain.png" alt="選択テキスト自動解説" width="100%" /><br />
+      <sub><strong>2. 選択テキスト自動解説</strong>：Abstract を選ぶだけで要約と <code>[p.1]</code> 引用を表示</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/03-deep-dive-chat.png" alt="深掘りチャットと KaTeX 数式表示" width="100%" /><br />
+      <sub><strong>3. 深掘りチャット・数式</strong>：選択箇所ごとに独立スレッド＋KaTeX 表示</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/04-rag-citation-jump.png" alt="文書全体 RAG と 17 ページ目引用ジャンプ" width="100%" /><br />
+      <sub><strong>4. 文書全体 RAG・引用ジャンプ</strong>：<code>[p.17]</code> クリックで根拠段落をハイライト</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/05-settings.png" alt="WebLLM とローカル LLM サーバの切り替え設定" width="100%" /><br />
+      <sub><strong>5. モデル設定</strong>：ブラウザ単体（WebLLM）と LM Studio / Ollama を切替</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/promo/screenshots/06-extension-popup.png" alt="Chrome 拡張ランチャーのポップアップ" width="100%" /><br />
+      <sub><strong>6. Chrome 拡張ランチャー</strong>：arXiv 自動変換と保護サイト案内に対応</sub>
+    </td>
+  </tr>
+</table>
+
+## 主な特徴
+
+| 機能 | 内容 |
+| --- | --- |
+| **リサイズ可能な 2 ペイン構成** | 左に `pdfjs-dist` 5.4.624（CMap・標準フォント・WASM をローカル同梱し日本語 PDF をオフライン表示）、右に解説とチャット |
+| **URL からの論文直接読み込み** | 空画面の入力欄・ヘッダーの「URLから開く」・`?url=...` パラメータに対応（`arXiv` の `abs` / `html` / `pdf` や `OpenReview` の `forum` を自動正規化） |
+| **選択から自動解説・深掘り** | PDF 上でテキストを選ぶと要点（3〜5 行）の解説を自動開始（「自動解説」スイッチで ON/OFF 可）。選択箇所ごとのスレッドで続けて質問可能 |
+| **文書全体 RAG と引用ジャンプ** | 「文書全体に質問」から PDF 全体へ質問。回答の `[p.N]` バッジで該当ページへジャンプ・ハイライト（回転前 PDF 座標ベースのためズーム・90° 回転後も一致、未知 ID はリンク化せず保護） |
+| **Markdown / 数式 / 思考表示** | GFM Markdown と LaTeX 数式（KaTeX）に対応。Qwen3 等の `<think>` / `reasoning_content` は折りたたみ表示 |
+| **ローカル永続化** | PDF の SHA-256 をキーに、チャンク・埋め込みベクトル・会話スレッドをブラウザ内 IndexedDB へ保存 |
+
+## アーキテクチャ
+
+```mermaid
+flowchart LR
+  Ext["Chrome 拡張ランチャー (MV3)"] -->|"?url=..."| App["Read with LLM (React 19 + PDF.js v5)"]
+  App --> IDB["IndexedDB (SHA-256 キャッシュ)"]
+  App --> WebLLM["ブラウザ単体: WebLLM (WebGPU + Worker)"]
+  App --> BM25["BM25 全文検索 (日本語バイグラム + 英数)"]
+  App -->|"127.0.0.1 プロキシ"| Server["LM Studio (:1234) / Ollama (:11434) / llama-server (:8080) / vLLM (:8000)"]
+  Server --> Hybrid["ハイブリッド RAG (BM25 + Embedding RRF)"]
+```
 
 ## 2 つの実行モード
 
-### モード 1: ブラウザ単体（デフォルト、外部ソフト不要）
+| 項目 | モード 1: ブラウザ単体（標準） | モード 2: ローカル LLM サーバ連携（任意） |
+| --- | --- | --- |
+| **必要な環境** | WebGPU 対応ブラウザのみ（外部ソフト不要） | ローカル起動（Node.js 22+）＋ LLM サーバ |
+| **GitHub Pages** | そのまま動作 | ローカル環境（`npm run dev` / `npm start`）から利用 |
+| **推論エンジン** | `@mlc-ai/web-llm@0.2.89`（WebGPU / Web Worker） | LM Studio / Ollama / `llama-server` / vLLM |
+| **代表モデル** | `Qwen3 4B`（推奨）・`Qwen3.5 9B`・`Gemma 4 E2B` など 10 種 | **Muse Glimmer 1.5 (30B)**・**Qwen3.6 / 3.8**・**Gemma 4 26B** など |
+| **RAG 方式** | BM25（日本語バイグラム + 英数・設定不要） | BM25 ＋ ローカル Embedding の重み付き RRF ハイブリッド |
+| **プライバシー** | ブラウザ内で完結（初回モデル取得時のみ HF / CDN） | `127.0.0.1` プロキシ経由で外部送信なし |
 
-GitHub Pages 上でもそのまま動作する標準モードです。
+<details>
+<summary><strong>収録 WebLLM モデル一覧（10 種）とローカルサーバ既定アドレスを見る</strong></summary>
 
-- **エンジン**: `@mlc-ai/web-llm@0.2.89`（WebGPU と Web Worker でブラウザ内推論）
-- **対応ブラウザ**: WebGPU 対応の Chrome、Edge、Safari など（Mac / Windows 共通）
-- **収録モデル（10 種）**:
-  - `Qwen3 4B`（推奨、VRAM 約 3.4 GB。簡素な初期解説時は `extra_body.enable_thinking: false` で高速化）
-  - `Qwen3.5 2B / 4B / 9B`（約 2.2 GB / 3.8 GB / 6.3 GB）
-  - `Gemma 4 E2B`（約 3.3 GB）、`Gemma 2 2B 日本語特化`（約 1.9 GB）
-  - `Qwen2.5 3B`（思考なし・高速 約 2.4 GB / f32 互換 約 2.8 GB）
-  - `Qwen3 1.7B`（約 2.0 GB）/ `Qwen3 8B`（約 5.6 GB）
-- **RAG**: 追加設定不要で BM25（日本語バイグラム + 英数）検索が即座に動作します。初回のみモデルをダウンロードし、2 回目以降はブラウザキャッシュからオフライン起動します。
+#### ブラウザ単体（WebLLM）収録モデル
 
-### モード 2: 大型ローカル LLM サーバ連携（ローカル起動時・任意）
+- `Qwen3 4B`（推奨、VRAM 約 3.4 GB。簡素な初期解説時は `extra_body.enable_thinking: false` で高速化）
+- `Qwen3.5 2B / 4B / 9B`（約 2.2 GB / 3.8 GB / 6.3 GB）
+- `Gemma 4 E2B`（約 3.3 GB）、`Gemma 2 2B 日本語特化`（約 1.9 GB）
+- `Qwen2.5 3B`（思考なし・高速 約 2.4 GB / f32 互換 約 2.8 GB）
+- `Qwen3 1.7B`（約 2.0 GB）/ `Qwen3 8B`（約 5.6 GB）
 
-Muse Glimmer 1.5（30B）や Qwen3.6 / 3.8、Gemma 4 26B などブラウザの WebGPU 上限を超える大型モデルを使いたい場合は、ローカルサーバを起動して設定モーダルの「ローカル LLM サーバ連携」から選択してください。
+初回のみモデルをダウンロードし、2 回目以降はブラウザキャッシュからオフライン起動します。
+
+#### ローカル LLM サーバ連携の既定アドレス
 
 | サーバ | 既定アドレス | 備考 |
-|---|---|---|
+| --- | --- | --- |
 | LM Studio | `http://127.0.0.1:1234` | `/api/v1/models` からロード状況、コンテキスト長、Vision 対応を取得 |
 | Ollama | `http://127.0.0.1:11434` | OpenAI 互換 `/v1` API |
 | `llama-server` | `http://127.0.0.1:8080` | `llama.cpp` 付属サーバ |
 | vLLM / Muse | `http://127.0.0.1:8000` | `vllm serve` や `muse-inference` 等 |
 
-- `text-embedding-nomic-embed-text-v1.5` などのローカル Embedding モデルが利用可能な場合は、BM25 と重み付き RRF で統合するハイブリッド RAG に自動で昇格します（チャット生成中は Embedding を自動一時停止し、Auto-Evict 競合を防ぎます）。
-- コンテキスト長の大きいモデル（例: 256k ctx）で「自動」モードを使うと長めの論文でも全文を毎ターン投入して待ち時間が伸びることがあります。応答速度を優先したい場合は RAG 検索モードを「ハイブリッド」または「BM25のみ」に切り替えてください。
-- PDF 本文と会話は `127.0.0.1` のプロキシ経由またはブラウザ内のみで処理され、外部へは送信されません（WebLLM 初回モデルダウンロード時のみ Hugging Face / CDN から取得）。
+`text-embedding-nomic-embed-text-v1.5` などのローカル Embedding モデルが利用可能な場合は、ハイブリッド RAG に自動で昇格します（チャット生成中は Embedding を自動一時停止し、Auto-Evict 競合を防ぎます）。
 
-## URL 読み込みの制約
+</details>
 
-- `arXiv`（`arxiv.org/pdf/2507.18072` など）は `access-control-allow-origin: *` を返すため、GitHub Pages 上からでもそのまま開けます。
-- `ACM Digital Library`（`https://dl.acm.org/doi/10.1145/3793553` など）はサイト側の Cloudflare 保護や CORS 制限によりブラウザから直接取得できません。その場合はエラー表示のリンクから PDF を新しいタブで保存し、左ペインへドラッグ＆ドロップしてください。
+> [!TIP]
+> 256K コンテキスト等の大型モデルで RAG モードを「自動」にすると、長めの論文でも全文を毎ターン投入して待ち時間が伸びることがあります。応答速度を優先したい場合は、設定から **「ハイブリッド」** または **「BM25のみ」** へ切り替えてください。
+
+> [!NOTE]
+> `arXiv`（例: `arxiv.org/pdf/2507.18072`）は `access-control-allow-origin: *` を返すため GitHub Pages 上から直接開けます。一方、`ACM Digital Library`（例: `dl.acm.org/doi/10.1145/3793553`）等は Cloudflare 保護や CORS 制限により直接取得できません。その場合は案内のリンクから PDF を保存し、左ペインへドラッグ＆ドロップしてください。
 
 ## Chrome 拡張（軽量ランチャー）
 
 閲覧中の論文タブや PDF リンクを 1 クリックで Read with LLM へ送る Manifest V3 ランチャー拡張を [`extension/`](extension/) に同梱しています（ビルド不要）。
 
-- **主な機能**:
-  - ツールバーのアイコン（または `Alt+Shift+R`）から現在タブの URL を判定して送信
-  - `arXiv`（`abs` / `html` / `pdf`）と `OpenReview`（`forum` / `pdf`）を PDF URL へ自動正規化。`ACM DL` 等の保護サイトは「PDF ページを開く」と「アプリだけ開く」を提示
-  - リンク / ページの右クリックメニュー（「Read with LLM で開く」）
-  - 起動先を `Web版 (GitHub Pages)` / `ローカル開発 (:5173)` / `ローカル本番 (:4173)` / `カスタム URL`（`https:` または loopback の `http:`）で切替・保存
-- **権限**: `activeTab` / `storage` / `contextMenus` の最小権限のみ（`host_permissions` なし、閲覧履歴の収集なし）
+<div align="center">
+  <img src="docs/promo/screenshots/06-extension-popup.png" alt="Read with LLM Launcher Chrome 拡張ポップアップ（arXiv タブと ACM DL タブの動作例）" width="84%" />
+</div>
+
+- **主な機能**: ツールバークリック / `Alt+Shift+R` / 右クリックメニュー（「リンク / このページを Read with LLM で開く」）、`arXiv`・`OpenReview` の PDF URL 自動正規化、保護サイト警告と回避ボタン、起動先切替（`Web版` / `ローカル :5173` / `ローカル :4173` / `カスタム URL`）
+- **最小権限**: `activeTab` / `storage` / `contextMenus` のみ（`host_permissions` なし・閲覧履歴の収集なし）
 - **導入手順（Chrome / Edge / Arc / Brave）**:
-  1. `chrome://extensions` を開き、右上の「デベロッパーモード」を ON にする
-  2. 「パッケージ化されていない拡張機能を読み込む」をクリックする
+  1. `chrome://extensions` を開き、右上の **「デベロッパー モード」** を ON にする
+  2. **「パッケージ化されていない拡張機能を読み込む」** をクリックする
   3. このリポジトリの `extension` フォルダを選択する
 
 詳細は [`extension/README.md`](extension/README.md) を参照してください。
