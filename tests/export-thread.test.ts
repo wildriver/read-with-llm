@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { threadMarkdown } from '../src/lib/exportThread';
+import { threadMarkdown, threadsMarkdown } from '../src/lib/exportThread';
 import type { Thread } from '../src/types';
 
 const thread: Thread = {
@@ -25,4 +25,18 @@ it('keeps the selected passage or cropped image with the discussion', () => {
     .toContain('（p.2）\n\n> a\n> b');
   expect(threadMarkdown({ ...thread, scope: { ...base, kind: 'region', width: 1, height: 1,
     imageDataUrl: 'data:image/png;base64,AA==' } }, 'a')).toContain('](data:image/png;base64,AA==)');
+});
+
+it('groups all discussions under one PDF in reading order without changing the UI order', () => {
+  const passage: Thread = { ...thread, id: 'p', title: '本文',
+    scope: { kind: 'selection', page: 5, text: '抜粋', sources: [] } };
+  const figure: Thread = { ...thread, id: 'f', title: '図',
+    scope: { kind: 'region', page: 2, width: 1, height: 1, imageDataUrl: 'data:image/png;base64,AA==', sources: [] } };
+  const input = [passage, figure, thread, { ...thread, title: '空', messages: [] }];
+  const md = threadsMarkdown(input, '論文.pdf');
+  expect(md.match(/^# .*$/gm)).toEqual(['# 論文.pdf']);
+  expect(md.match(/^## .*$/gm)).toEqual(['## 議論', '## 図', '## 本文']);
+  expect(md.match(/結果 \[p.3, 4\]/g)).toHaveLength(3);
+  expect(input[0]).toBe(passage);
+  expect(threadsMarkdown([passage], 'a')).toContain('抜粋');
 });

@@ -1,9 +1,9 @@
 import type { Thread } from '../types';
 import { parseCitationTokens } from './llm/citations';
 
-export function threadMarkdown(thread: Thread, fileName: string) {
+function threadSection(thread: Thread) {
   const { scope } = thread;
-  const parts = [`# ${fileName || 'PDF'}`, `## ${thread.title}`];
+  const parts = [`## ${thread.title}`];
   if (scope.kind === 'selection') {
     parts.push(`選択箇所（p.${scope.page}）`, scope.text.replace(/^/gm, '> '));
   } else if (scope.kind === 'region') {
@@ -25,14 +25,30 @@ export function threadMarkdown(thread: Thread, fileName: string) {
       parts.push(message.status === 'error' ? '> 生成エラー' : '> 未完了の回答');
     }
   }
-  return parts.join('\n\n') + '\n';
+  return parts.join('\n\n');
 }
 
-export function downloadThread(thread: Thread, fileName: string) {
-  const blob = new Blob([threadMarkdown(thread, fileName)], { type: 'text/markdown;charset=utf-8' });
+function page(thread: Thread) {
+  return thread.scope.kind === 'document' ? 0 : thread.scope.page;
+}
+
+export function threadsMarkdown(threads: Thread[], fileName: string) {
+  const sections = threads
+    .filter(t => t.messages.length > 0)
+    .sort((a, b) => page(a) - page(b) || a.createdAt - b.createdAt)
+    .map(threadSection);
+  return [`# ${fileName || 'PDF'}`, ...sections].join('\n\n') + '\n';
+}
+
+export function threadMarkdown(thread: Thread, fileName: string) {
+  return threadsMarkdown([thread], fileName);
+}
+
+export function downloadThreads(threads: Thread[], fileName: string, title: string) {
+  const blob = new Blob([threadsMarkdown(threads, fileName)], { type: 'text/markdown;charset=utf-8' });
   const link = document.createElement('a');
   const name = fileName.replace(/\.pdf$/i, '') || 'PDF';
-  link.download = `${name.slice(0, 64)}-${thread.title.slice(0, 32)}.md`.replace(/[\\/:*?"<>|\s]+/g, '_');
+  link.download = `${name.slice(0, 64)}-${title.slice(0, 32)}.md`.replace(/[\\/:*?"<>|\s]+/g, '_');
   link.href = URL.createObjectURL(blob);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);

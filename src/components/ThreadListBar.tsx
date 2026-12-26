@@ -1,4 +1,4 @@
-import { downloadThread } from '../lib/exportThread';
+import { downloadThreads } from '../lib/exportThread';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -47,6 +47,27 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
   const isSelectionActive =
     activeThread?.scope.kind === 'selection' || activeThread?.scope.kind === 'region';
   const isRegionActive = activeThread?.scope.kind === 'region';
+  const conversations = (documentThread ? [documentThread, ...selectionThreads] : selectionThreads)
+    .filter(t => t.messages.length > 0);
+  const streaming = (t: Thread) => t.messages.some(m => m.status === 'streaming');
+  const exportRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOutside = (event: Event) => {
+      const menu = exportRef.current;
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, []);
+
+  const save = (threads: Thread[], title: string) => {
+    if (exportRef.current) exportRef.current.open = false;
+    downloadThreads(threads, fileName, title);
+  };
   const docMsgCount = documentThread?.messages.length ?? 0;
 
   return (
@@ -178,16 +199,43 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
           )}
         </div>
       </div>
-      <button
-        type="button"
-        title="この会話をMarkdown形式で保存"
-        aria-label="この会話をMarkdown形式で保存"
-        disabled={!activeThread?.messages.length || activeThread.messages.some(m => m.status === 'streaming')}
-        onClick={() => activeThread && downloadThread(activeThread, fileName)}
-        className="shrink-0 rounded-lg p-2 text-stone-600 hover:bg-stone-100 disabled:opacity-35"
+      <details
+        ref={exportRef}
+        className="relative shrink-0"
+        onKeyDown={e => {
+          if (e.key === 'Escape') {
+            e.currentTarget.open = false;
+            e.currentTarget.querySelector('summary')?.focus();
+          }
+        }}
       >
-        <Download className="h-4 w-4" />
-      </button>
+        <summary
+          title="会話をMarkdown形式で保存"
+          aria-label="会話をMarkdown形式で保存"
+          className="cursor-pointer list-none rounded-lg p-2 text-stone-600 hover:bg-stone-100 [&::-webkit-details-marker]:hidden"
+        >
+          <Download className="h-4 w-4" />
+        </summary>
+        <div className="absolute right-0 top-full z-50 mt-1 w-60 rounded-xl border border-stone-200 bg-white p-1 text-xs shadow-lg">
+          <p className="px-3 py-2 text-stone-500">Markdown形式で保存</p>
+          <button
+            type="button"
+            className="w-full rounded-lg px-3 py-2 text-left hover:bg-stone-100 disabled:opacity-40"
+            disabled={!conversations.length || conversations.some(streaming)}
+            onClick={() => save(conversations, 'すべての会話')}
+          >
+            このPDFのすべての会話（{conversations.length}件）
+          </button>
+          <button
+            type="button"
+            className="w-full rounded-lg px-3 py-2 text-left hover:bg-stone-100 disabled:opacity-40"
+            disabled={!activeThread?.messages.length || streaming(activeThread)}
+            onClick={() => activeThread && save([activeThread], activeThread.title)}
+          >
+            今の会話のみ
+          </button>
+        </div>
+      </details>
     </div>
   );
 };
