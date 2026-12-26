@@ -3,7 +3,6 @@ import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
-  BookOpenText,
   Cpu,
   ExternalLink,
   FileUp,
@@ -275,9 +274,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       {/* Left: brand + open PDF + filename */}
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-stone-900 text-stone-50 shadow-xs">
-            <BookOpenText className="h-4 w-4" />
-          </div>
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.png`}
+            alt=""
+            className="h-7 w-7 rounded-lg shadow-xs"
+          />
           <span className="hidden text-sm font-semibold tracking-tight text-stone-900 lg:inline">
             Read with LLM
           </span>

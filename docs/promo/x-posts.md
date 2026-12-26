@@ -33,10 +33,10 @@ https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072
 ### リプライ 2（リポジトリと記事）
 
 ```
-コードはこちら。React 19とweb-llmで、単体テスト208件。
+コードはこちら。React 19とweb-llmで、単体テスト277件。
 https://github.com/wildriver/read-with-llm
 
-262Kコンテキストで全文を入れたら遅かった話や、Chrome拡張にするならどうするか、をnoteに書きました。
+論文URLを送るだけのChrome拡張も extension/ に同梱しました。262Kコンテキストで全文を入れたら遅かった話と合わせて、noteに書きました。
 【note 記事の URL】
 ```
 
@@ -80,7 +80,7 @@ URLを渡しても開けるかはサイトしだい。
 
 ACM DLは403とCORSで読めず、同じ論文のarXiv版は ?url= に渡すだけで開けました。
 
-Chrome拡張にするなら、全部入りより、開いている論文URLを送るだけのランチャーが現実的かなと考えています。
+Chrome拡張は、論文URLを送るだけの軽いランチャーにして同梱しました。権限は3つだけで、右クリックかAlt+Shift+Rで開けます。
 ```
 
 ### 5/5

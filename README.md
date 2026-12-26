@@ -52,11 +52,27 @@ Muse Glimmer 1.5（30B）や Qwen3.6 / 3.8、Gemma 4 26B などブラウザの W
 - コンテキスト長の大きいモデル（例: 256k ctx）で「自動」モードを使うと長めの論文でも全文を毎ターン投入して待ち時間が伸びることがあります。応答速度を優先したい場合は RAG 検索モードを「ハイブリッド」または「BM25のみ」に切り替えてください。
 - PDF 本文と会話は `127.0.0.1` のプロキシ経由またはブラウザ内のみで処理され、外部へは送信されません（WebLLM 初回モデルダウンロード時のみ Hugging Face / CDN から取得）。
 
-## URL 読み込みの制約と Chrome 拡張について
+## URL 読み込みの制約
 
 - `arXiv`（`arxiv.org/pdf/2507.18072` など）は `access-control-allow-origin: *` を返すため、GitHub Pages 上からでもそのまま開けます。
 - `ACM Digital Library`（`https://dl.acm.org/doi/10.1145/3793553` など）はサイト側の Cloudflare 保護や CORS 制限によりブラウザから直接取得できません。その場合はエラー表示のリンクから PDF を新しいタブで保存し、左ペインへドラッグ＆ドロップしてください。
-- 今後の拡張案として、閲覧中の論文タブの URL を 1 クリックで `https://wildriver.github.io/read-with-llm/?url=...` へ渡す軽量な Chrome 拡張（ランチャー型）が相性のよい構成です。
+
+## Chrome 拡張（軽量ランチャー）
+
+閲覧中の論文タブや PDF リンクを 1 クリックで Read with LLM へ送る Manifest V3 ランチャー拡張を [`extension/`](extension/) に同梱しています（ビルド不要）。
+
+- **主な機能**:
+  - ツールバーのアイコン（または `Alt+Shift+R`）から現在タブの URL を判定して送信
+  - `arXiv`（`abs` / `html` / `pdf`）と `OpenReview`（`forum` / `pdf`）を PDF URL へ自動正規化。`ACM DL` 等の保護サイトは「PDF ページを開く」と「アプリだけ開く」を提示
+  - リンク / ページの右クリックメニュー（「Read with LLM で開く」）
+  - 起動先を `Web版 (GitHub Pages)` / `ローカル開発 (:5173)` / `ローカル本番 (:4173)` / `カスタム URL`（`https:` または loopback の `http:`）で切替・保存
+- **権限**: `activeTab` / `storage` / `contextMenus` の最小権限のみ（`host_permissions` なし、閲覧履歴の収集なし）
+- **導入手順（Chrome / Edge / Arc / Brave）**:
+  1. `chrome://extensions` を開き、右上の「デベロッパーモード」を ON にする
+  2. 「パッケージ化されていない拡張機能を読み込む」をクリックする
+  3. このリポジトリの `extension` フォルダを選択する
+
+詳細は [`extension/README.md`](extension/README.md) を参照してください。
 
 ## ローカル開発と起動（macOS / Windows 共通）
 
@@ -82,7 +98,7 @@ npm start
 
 ```bash
 npm run typecheck    # クライアント + サーバの TypeScript 型チェック
-npm test             # Vitest 単体テスト（7 ファイル / 208 テスト）
+npm test             # Vitest 単体テスト（8 ファイル / 277 テスト）
 npm run build:pages  # GitHub Pages 向け静的ビルド
 npm run build        # PDF.js アセット配置 + Vite ビルド + サーバビルド
 ```

@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Read with LLM Launcher",
+  "version": "0.1.0",
+  "description": "閲覧中の論文ページやPDFリンクを1クリックで Read with LLM へ送る軽量ランチャー",
+  "permissions": ["activeTab", "storage", "contextMenus"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Read with LLM で開く",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+R" },
+      "description": "Read with LLM ランチャーを開く"
+    }
+  }
+}

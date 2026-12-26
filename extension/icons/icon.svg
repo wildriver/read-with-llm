@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <!-- Squircle clip -->
+    <clipPath id="squircleClip">
+      <rect x="12" y="12" width="488" height="488" rx="114" />
+    </clipPath>
+
+    <!-- Background obsidian-indigo gradient -->
+    <linearGradient id="bgGrad" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E233C" />
+      <stop offset="48%" stop-color="#131624" />
+      <stop offset="100%" stop-color="#0D101B" />
+    </linearGradient>
+
+    <!-- Ambient glows -->
+    <radialGradient id="indigoGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(390 120) rotate(132) scale(340 290)">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.34" />
+      <stop offset="42%" stop-color="#6366F1" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#131624" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="violetGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(380 340) rotate(-140) scale(250 220)">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#131624" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="amberGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(120 385) rotate(-35) scale(260 220)">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#131624" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Outer glass rim -->
+    <linearGradient id="rimGrad" x1="80" y1="16" x2="432" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0E7FF" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#818CF8" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.18" />
+    </linearGradient>
+
+    <!-- Warm ivory paper gradient -->
+    <linearGradient id="paperGrad" x1="76" y1="96" x2="288" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF8" />
+      <stop offset="65%" stop-color="#F8F4EC" />
+      <stop offset="100%" stop-color="#ECE5D7" />
+    </linearGradient>
+
+    <!-- Golden-amber highlight pill -->
+    <linearGradient id="highlightGrad" x1="100" y1="190" x2="246" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="100%" stop-color="#FBBF24" />
+    </linearGradient>
+
+    <!-- Dark indigo glass card -->
+    <linearGradient id="glassCardGrad" x1="258" y1="118" x2="436" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2A3264" stop-opacity="0.93" />
+      <stop offset="52%" stop-color="#1B2145" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#131730" stop-opacity="0.97" />
+    </linearGradient>
+
+    <!-- Subtle top sheen on glass card -->
+    <linearGradient id="glassSheen" x1="264" y1="120" x2="392" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Luminous cyan-indigo-violet card border -->
+    <linearGradient id="cardBorderGrad" x1="260" y1="118" x2="436" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#67E8F9" stop-opacity="0.88" />
+      <stop offset="48%" stop-color="#818CF8" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.52" />
+    </linearGradient>
+
+    <!-- 4-point AI spark gradient -->
+    <linearGradient id="sparkGrad" x1="292" y1="168" x2="404" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ECFEFF" />
+      <stop offset="30%" stop-color="#67E8F9" />
+      <stop offset="68%" stop-color="#818CF8" />
+      <stop offset="100%" stop-color="#C084FC" />
+    </linearGradient>
+
+    <!-- Secondary mini spark gradient -->
+    <linearGradient id="miniSparkGrad" x1="376" y1="152" x2="408" y2="184" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#67E8F9" />
+    </linearGradient>
+
+    <!-- Soft ambient aura radial gradient behind spark (no hard circle edge) -->
+    <radialGradient id="sparkAura" cx="347" cy="224" r="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.46" />
+      <stop offset="48%" stop-color="#6366F1" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#1B2145" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Filters -->
+    <filter id="paperShadow" x="-16%" y="-12%" width="140%" height="132%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#05070E" flood-opacity="0.52" />
+    </filter>
+
+    <filter id="cardShadow" x="-24%" y="-16%" width="152%" height="140%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="-8" dy="16" stdDeviation="18" flood-color="#05070F" flood-opacity="0.62" />
+    </filter>
+
+    <filter id="sparkGlow" x="-45%" y="-45%" width="190%" height="190%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="11" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Base squircle with glows -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="12" y="12" width="488" height="488" fill="url(#bgGrad)" />
+    <rect x="12" y="12" width="488" height="488" fill="url(#indigoGlow)" />
+    <rect x="12" y="12" width="488" height="488" fill="url(#violetGlow)" />
+    <rect x="12" y="12" width="488" height="488" fill="url(#amberGlow)" />
+  </g>
+
+  <!-- Left pane: warm ivory PDF paper sheet -->
+  <g filter="url(#paperShadow)">
+    <rect x="76" y="96" width="222" height="320" rx="28" fill="url(#paperGrad)" />
+    <rect x="77" y="97" width="220" height="318" rx="27" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="2" />
+  </g>
+
+  <!-- Paper text bars (positioned left of the overlapping glass card) -->
+  <rect x="108" y="140" width="118" height="22" rx="11" fill="#292524" />
+  <!-- Selected passage highlight (hero element) -->
+  <rect x="100" y="188" width="146" height="48" rx="13" fill="url(#highlightGrad)" />
+  <rect x="114" y="205" width="116" height="14" rx="7" fill="#451A03" fill-opacity="0.86" />
+  <!-- Muted stone body lines -->
+  <rect x="108" y="264" width="128" height="16" rx="8" fill="#A8A29E" />
+  <rect x="108" y="298" width="96" height="16" rx="8" fill="#C4BEB5" />
+  <rect x="108" y="332" width="116" height="16" rx="8" fill="#D4CFC7" />
+
+  <!-- Right pane: translucent indigo-glass LLM explanation card -->
+  <g filter="url(#cardShadow)">
+    <rect x="258" y="118" width="178" height="276" rx="32" fill="url(#glassCardGrad)" />
+    <rect x="258" y="118" width="178" height="142" rx="32" fill="url(#glassSheen)" />
+    <rect x="259.5" y="119.5" width="175" height="273" rx="30.5" stroke="url(#cardBorderGrad)" stroke-width="3" />
+  </g>
+
+  <!-- Soft ambient aura behind the AI spark -->
+  <circle cx="347" cy="224" r="76" fill="url(#sparkAura)" />
+
+  <!-- Primary 4-point AI spark / prism -->
+  <g filter="url(#sparkGlow)">
+    <path
+      d="M347 162 C350 202 369 221 409 224 C369 227 350 246 347 286 C344 246 325 227 285 224 C325 221 344 202 347 162 Z"
+      fill="url(#sparkGrad)"
+    />
+  </g>
+  <!-- Crisp core star highlight -->
+  <path
+    d="M347 179 C349 207 364 222 392 224 C364 226 349 241 347 269 C345 241 330 226 302 224 C330 222 345 207 347 179 Z"
+    fill="#FFFFFF"
+    fill-opacity="0.42"
+  />
+
+  <!-- Secondary crisp mini spark -->
+  <path
+    d="M392 152 C393 163 397 167 408 168 C397 169 393 173 392 184 C391 173 387 169 376 168 C387 167 391 163 392 152 Z"
+    fill="url(#miniSparkGrad)"
+    fill-opacity="0.96"
+  />
+
+  <!-- Concise AI explanation bars -->
+  <rect x="292" y="310" width="110" height="17" rx="8.5" fill="#E0E7FF" fill-opacity="0.94" />
+  <rect x="292" y="343" width="76" height="17" rx="8.5" fill="#93C5FD" fill-opacity="0.78" />
+
+  <!-- Outer translucent glass rim -->
+  <rect x="13.5" y="13.5" width="485" height="485" rx="112.5" stroke="url(#rimGrad)" stroke-width="3" />
+</svg>

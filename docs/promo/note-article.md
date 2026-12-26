@@ -50,15 +50,19 @@ https://wildriver.github.io/read-with-llm/?url=https://arxiv.org/pdf/2507.18072
 
 URL からの読み込みは、相手のサイトしだいです。ACM DL の PDF（10.1145/3793553）は Cloudflare のチャレンジで HTTP 403 が返り、さらにブラウザの CORS 制限もあるので、URL からは読めませんでした。同じ論文の arXiv 版は HTTP 200 で `access-control-allow-origin: *` が付いていて、`?url=` に渡すだけで GitHub Pages からそのまま開けました。
 
-## Chrome 拡張にするなら、送るだけの拡張がよさそう
+## Chrome 拡張は、URL を送るだけのランチャーにした
 
-ここはまだ作っていない、考えただけの話です。Chrome 拡張にすれば、Side Panel と `host_permissions` を使って、今見ているタブと連携しやすくなり、ACM DL のような保護のあるサイトにも届きやすくなるはずです。
+Chrome 拡張を考えたとき、最初に浮かんだのは全部入りの形でした。Side Panel と `host_permissions` を使えば、今見ているタブと連携しやすくなり、ACM DL のような保護のあるサイトにも届きやすくなるはずです。
 
-ただ、Chrome 内蔵の PDF ビューアの中身（テキスト選択の DOM）は、拡張のコンテンツスクリプトから直接いじりにくいです。web-llm には拡張の Service Worker で推論させる仕組みもありますが、MV3 の Service Worker はアイドルになると止められるので、keep-alive のメッセージを送り続ける必要があります。数 GB のモデルを抱えたまま待たせるには向いていないと思います。なので、全部を拡張に入れるより、開いている論文の URL を 1 クリックで Read with LLM の `?url=` に送るだけのランチャー拡張にするのが現実的だと考えています。
+ただ、Chrome 内蔵の PDF ビューアの中身（テキスト選択の DOM）は、拡張のコンテンツスクリプトから直接いじりにくいです。web-llm には拡張の Service Worker で推論させる仕組みもありますが、MV3 の Service Worker はアイドルになると止められるので、keep-alive のメッセージを送り続ける必要があります。数 GB のモデルを抱えたまま待たせるには向いていないと思います。
+
+なので、全部を拡張に入れるのはやめて、開いている論文の URL を Read with LLM の `?url=` に送るだけの MV3 ランチャー拡張を作り、リポジトリの `extension/` に入れました。ビルドは要りません。`chrome://extensions` でデベロッパーモードを ON にして、`extension` フォルダを読み込むだけです。権限は `activeTab`、`storage`、`contextMenus` の 3 つで、`host_permissions` は要求しません。
+
+起動の方法は、ツールバーのアイコン、`Alt+Shift+R`、リンクやページの右クリックメニューの 3 通りです。arXiv の abs ページや OpenReview の forum ページを開いていれば、PDF の URL に直してから送ります。ACM DL、IEEE Xplore、Springer のような保護サイトでは、PDF を保存して左ペインにドロップしてください、という案内を出すようにしました（前の節の 403 がそのまま理由です）。送り先は、Web 版（GitHub Pages）、ローカルの `:5173`（`npm run dev`）と `:4173`（`npm start`）、任意の URL から選べるので、LM Studio につないだ手元の版にもそのまま飛べます。アイコンは SVG で一枚描いて、拡張とアプリの favicon で同じものを使っています。
 
 ## 技術スタックとこれから
 
-React 19、TypeScript、Vite 8、Tailwind CSS v4 で作っていて、単体テストは 7 ファイル、208 件が通っています。サーバ連携用のプロキシは素の Node の HTTP サーバで、`127.0.0.1` にだけバインドします。今の版はテキスト選択と簡易 RAG に絞っていて、図や表を矩形で選んで VLM に解説させる機能と、複数の PDF をまたぐ検索はまだありません。
+React 19、TypeScript、Vite 8、Tailwind CSS v4 で作っていて、単体テストは 8 ファイル、277 件が通っています。サーバ連携用のプロキシは素の Node の HTTP サーバで、`127.0.0.1` にだけバインドします。今の版はテキスト選択と簡易 RAG に絞っていて、図や表を矩形で選んで VLM に解説させる機能と、複数の PDF をまたぐ検索はまだありません。
 
 - 公開ページ: https://wildriver.github.io/read-with-llm/
 - リポジトリ: https://github.com/wildriver/read-with-llm
