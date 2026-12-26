@@ -4,11 +4,17 @@ import {
   openPdfDocument,
   type PDFDocumentProxy,
 } from '../lib/pdf/pdfLoader';
+import { fetchPdfFromUrl, PdfUrlError } from '../lib/pdf/urlLoader';
 import { loadDocumentMeta, saveDocumentMeta } from '../lib/storage/db';
 import type { PdfRect, SourceSpan } from '../types';
 
 export type RotationDegrees = 0 | 90 | 180 | 270;
 export type ZoomMode = 'fit-width' | 'custom';
+
+export interface PdfUrlErrorState {
+  message: string;
+  resolvedUrl?: string;
+}
 
 export interface ActiveHighlight {
   page: number;
@@ -31,6 +37,8 @@ export interface UsePdfDocumentResult {
   pageCount: number;
   isLoading: boolean;
   error: string | null;
+  isLoadingUrl: boolean;
+  urlError: PdfUrlErrorState | null;
   currentPage: number;
   zoom: number;
   zoomMode: ZoomMode;
@@ -40,6 +48,7 @@ export interface UsePdfDocumentResult {
   activeHighlight: ActiveHighlight | null;
   jumpTarget: JumpTarget | null;
   loadPdfFile: (file: File) => Promise<void>;
+  loadFromUrl: (rawUrl: string) => Promise<void>;
   setCurrentPage: (page: number) => void;
   goToPage: (page: number) => void;
   setZoom: (zoom: number) => void;
@@ -53,6 +62,7 @@ export interface UsePdfDocumentResult {
   jumpToSource: (sources: SourceSpan[], label?: string) => void;
   clearHighlight: () => void;
   clearError: () => void;
+  clearUrlError: () => void;
 }
 
 const MIN_ZOOM = 0.5;
@@ -71,6 +81,8 @@ export function usePdfDocument(): UsePdfDocumentResult {
   const [pageCount, setPageCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isLoadingUrl, setIsLoadingUrl] = useState(false);
+  const [urlError, setUrlError] = useState<PdfUrlErrorState | null>(null);
 
   const [currentPage, setCurrentPageState] = useState(1);
   const [zoom, setZoomState] = useState(1.1);
@@ -84,11 +96,16 @@ export function usePdfDocument(): UsePdfDocumentResult {
   const [jumpTarget, setJumpTarget] = useState<JumpTarget | null>(null);
 
   const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
+  const urlAbortRef = useRef<AbortController | null>(null);
   const loadGenRef = useRef(0);
   const nonceRef = useRef(0);
 
   useEffect(() => {
     return () => {
+      if (urlAbortRef.current) {
+        urlAbortRef.current.abort();
+        urlAbortRef.current = null;
+      }
       const doc = pdfDocRef.current;
       pdfDocRef.current = null;
       if (doc) {
@@ -97,83 +114,157 @@ export function usePdfDocument(): UsePdfDocumentResult {
     };
   }, []);
 
-  const loadPdfFile = useCallback(async (file: File) => {
-    const looksLikePdf =
-      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!looksLikePdf) {
-      setError('PDFファイル（.pdf）を選択してください。');
-      return;
-    }
+  const loadBytes = useCallback(
+    async (
+      bytes: Uint8Array,
+      nextFileName: string,
+      nextFileSize?: number,
+      existingGen?: number,
+    ): Promise<void> => {
+      const gen = existingGen ?? ++loadGenRef.current;
+      const effectiveSize = nextFileSize ?? bytes.byteLength;
+      setIsLoading(true);
+      setError(null);
 
-    const gen = ++loadGenRef.current;
-    setIsLoading(true);
-    setError(null);
+      try {
+        // MUST compute SHA-256 BEFORE opening with PDF.js so worker transfer cannot detach bytes
+        const sha256 = await computeFileSha256(bytes);
+        if (gen !== loadGenRef.current) return;
 
-    try {
-      const arrayBuffer = await file.arrayBuffer();
-      if (gen !== loadGenRef.current) return;
+        const nextDoc = await openPdfDocument(bytes.slice());
+        if (gen !== loadGenRef.current) {
+          void nextDoc.destroy().catch(() => {});
+          return;
+        }
 
-      const bytes = new Uint8Array(arrayBuffer);
-      // MUST compute SHA-256 BEFORE opening with PDF.js so worker transfer cannot detach bytes
-      const sha256 = await computeFileSha256(bytes);
-      if (gen !== loadGenRef.current) return;
+        const prevDoc = pdfDocRef.current;
+        pdfDocRef.current = nextDoc;
+        if (prevDoc && prevDoc !== nextDoc) {
+          void prevDoc.destroy().catch(() => {});
+        }
 
-      const nextDoc = await openPdfDocument(bytes.slice());
-      if (gen !== loadGenRef.current) {
-        void nextDoc.destroy().catch(() => {});
+        setDocumentId(sha256);
+        setFileName(nextFileName);
+        setFileSize(effectiveSize);
+        setPdfDoc(nextDoc);
+        setPageCount(nextDoc.numPages);
+        setCurrentPageState(1);
+        setRotation(0);
+        setZoomMode('fit-width');
+        setActiveHighlight(null);
+        setJumpTarget({ page: 1, nonce: ++nonceRef.current });
+        setSearchQuery('');
+        setUrlError(null);
+
+        // Persist basic metadata immediately (preserving createdAt if previously opened)
+        const now = Date.now();
+        loadDocumentMeta(sha256)
+          .then((existing) =>
+            saveDocumentMeta({
+              id: sha256,
+              fileName: nextFileName,
+              pageCount: nextDoc.numPages,
+              fileSize: effectiveSize,
+              totalChars: existing?.totalChars ?? 0,
+              lowTextPages: existing?.lowTextPages ?? [],
+              createdAt: existing?.createdAt ?? now,
+              updatedAt: now,
+            }),
+          )
+          .catch(() => {
+            // Non-fatal IndexedDB error
+          });
+      } catch (err) {
+        if (gen !== loadGenRef.current) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.toLowerCase().includes('password')) {
+          setError('パスワード保護されたPDFは現在サポートされていません。');
+        } else {
+          setError(`PDFの読み込みに失敗しました: ${msg}`);
+        }
+      } finally {
+        if (gen === loadGenRef.current) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  const loadPdfFile = useCallback(
+    async (file: File) => {
+      const looksLikePdf =
+        file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      if (!looksLikePdf) {
+        setError('PDFファイル（.pdf）を選択してください。');
         return;
       }
 
-      const prevDoc = pdfDocRef.current;
-      pdfDocRef.current = nextDoc;
-      if (prevDoc && prevDoc !== nextDoc) {
-        void prevDoc.destroy().catch(() => {});
+      if (urlAbortRef.current) {
+        urlAbortRef.current.abort();
+        urlAbortRef.current = null;
       }
+      setIsLoadingUrl(false);
+      setUrlError(null);
 
-      setDocumentId(sha256);
-      setFileName(file.name);
-      setFileSize(file.size);
-      setPdfDoc(nextDoc);
-      setPageCount(nextDoc.numPages);
-      setCurrentPageState(1);
-      setRotation(0);
-      setZoomMode('fit-width');
-      setActiveHighlight(null);
-      setJumpTarget({ page: 1, nonce: ++nonceRef.current });
-      setSearchQuery('');
+      const gen = ++loadGenRef.current;
+      setIsLoading(true);
+      setError(null);
 
-      // Persist basic metadata immediately (preserving createdAt if previously opened)
-      const now = Date.now();
-      loadDocumentMeta(sha256)
-        .then((existing) =>
-          saveDocumentMeta({
-            id: sha256,
-            fileName: file.name,
-            pageCount: nextDoc.numPages,
-            fileSize: file.size,
-            totalChars: existing?.totalChars ?? 0,
-            lowTextPages: existing?.lowTextPages ?? [],
-            createdAt: existing?.createdAt ?? now,
-            updatedAt: now,
-          }),
-        )
-        .catch(() => {
-          // Non-fatal IndexedDB error
-        });
-    } catch (err) {
-      if (gen !== loadGenRef.current) return;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.toLowerCase().includes('password')) {
-        setError('パスワード保護されたPDFは現在サポートされていません。');
-      } else {
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        if (gen !== loadGenRef.current) return;
+
+        await loadBytes(new Uint8Array(arrayBuffer), file.name, file.size, gen);
+      } catch (err) {
+        if (gen !== loadGenRef.current) return;
+        const msg = err instanceof Error ? err.message : String(err);
         setError(`PDFの読み込みに失敗しました: ${msg}`);
-      }
-    } finally {
-      if (gen === loadGenRef.current) {
         setIsLoading(false);
       }
-    }
-  }, []);
+    },
+    [loadBytes],
+  );
+
+  const loadFromUrl = useCallback(
+    async (rawUrl: string): Promise<void> => {
+      if (urlAbortRef.current) {
+        urlAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      urlAbortRef.current = controller;
+
+      setIsLoadingUrl(true);
+      setUrlError(null);
+
+      try {
+        const result = await fetchPdfFromUrl(rawUrl, controller.signal);
+        if (controller.signal.aborted || urlAbortRef.current !== controller) {
+          return;
+        }
+        await loadBytes(result.bytes, result.fileName, result.bytes.byteLength);
+      } catch (err) {
+        if (
+          controller.signal.aborted ||
+          urlAbortRef.current !== controller ||
+          (err instanceof PdfUrlError && err.code === 'ABORTED')
+        ) {
+          return;
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        setUrlError({
+          message,
+          resolvedUrl: err instanceof PdfUrlError ? err.resolvedUrl : undefined,
+        });
+      } finally {
+        if (urlAbortRef.current === controller) {
+          urlAbortRef.current = null;
+          setIsLoadingUrl(false);
+        }
+      }
+    },
+    [loadBytes],
+  );
 
   const setCurrentPage = useCallback(
     (page: number) => {
@@ -265,6 +356,10 @@ export function usePdfDocument(): UsePdfDocumentResult {
     setError(null);
   }, []);
 
+  const clearUrlError = useCallback(() => {
+    setUrlError(null);
+  }, []);
+
   return {
     documentId,
     fileName,
@@ -273,6 +368,8 @@ export function usePdfDocument(): UsePdfDocumentResult {
     pageCount,
     isLoading,
     error,
+    isLoadingUrl,
+    urlError,
     currentPage,
     zoom,
     zoomMode,
@@ -282,6 +379,7 @@ export function usePdfDocument(): UsePdfDocumentResult {
     activeHighlight,
     jumpTarget,
     loadPdfFile,
+    loadFromUrl,
     setCurrentPage,
     goToPage,
     setZoom,
@@ -295,5 +393,6 @@ export function usePdfDocument(): UsePdfDocumentResult {
     jumpToSource,
     clearHighlight,
     clearError,
+    clearUrlError,
   };
 }

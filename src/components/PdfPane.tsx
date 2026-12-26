@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ExternalLink,
   FileText,
   FileUp,
+  Link2,
   Loader2,
   Maximize2,
   RotateCw,
@@ -21,6 +25,7 @@ import {
   type PDFDocumentProxy,
   type PageRegistryEntry,
 } from '../lib/pdf/pdfLoader';
+import { SAMPLE_PAPER } from '../lib/pdf/urlLoader';
 import type {
   ActiveHighlight,
   JumpTarget,
@@ -59,6 +64,10 @@ export interface PdfPaneProps {
   onExplainSelection: (selection: SelectionPayload) => void;
   onQuoteToDocumentChat: (selection: SelectionPayload) => void;
   onClearError: () => void;
+  onLoadUrl?: (url: string) => void;
+  isLoadingUrl?: boolean;
+  urlError?: { message: string; resolvedUrl?: string } | null;
+  onClearUrlError?: () => void;
 }
 
 interface PageDimensions {
@@ -107,6 +116,10 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
   onExplainSelection,
   onQuoteToDocumentChat,
   onClearError,
+  onLoadUrl,
+  isLoadingUrl = false,
+  urlError = null,
+  onClearUrlError,
 }) => {
   const paneRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -120,6 +133,7 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
   const isProgrammaticScrollRef = useRef(false);
 
   const [isDragOver, setIsDragOver] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
   const [pageInput, setPageInput] = useState(String(currentPage));
   const [visiblePages, setVisiblePages] = useState<Set<number>>(() => new Set([1, 2, 3]));
   const [pageDims, setPageDims] = useState<Map<number, PageDimensions>>(() => new Map());
@@ -527,6 +541,14 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
     }
   };
 
+  const handleUrlSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const trimmed = urlInput.trim();
+    if (!trimmed || isLoadingUrl) return;
+    onLoadUrl?.(trimmed);
+  };
+
   const handlePageSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = Number.parseInt(pageInput, 10);
@@ -779,8 +801,8 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
           <p className="text-sm font-medium text-stone-600">PDFを読み込んでいます...</p>
         </div>
       ) : !pdfDoc ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-2xl border border-stone-200/90 bg-white p-8 text-center shadow-xs">
+        <div className="flex flex-1 flex-col items-center overflow-y-auto p-6">
+          <div className="my-auto w-full max-w-md rounded-2xl border border-stone-200/90 bg-white p-8 text-center shadow-xs">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
               <FileText className="h-6 w-6" />
             </div>
@@ -799,6 +821,111 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
               <FileUp className="h-4 w-4" />
               <span>PDFファイルを選択</span>
             </button>
+
+            {onLoadUrl && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="mt-5 border-t border-stone-200/80 pt-5 text-left"
+              >
+                <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-stone-500">
+                  <Link2 className="h-3.5 w-3.5 text-stone-400" />
+                  <span>URLから読み込む</span>
+                </div>
+
+                <form onSubmit={handleUrlSubmit} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    inputMode="url"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    disabled={isLoadingUrl}
+                    placeholder="https://arxiv.org/abs/... または PDF の URL"
+                    aria-label="PDFのURL"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-2 text-xs text-stone-800 placeholder:text-stone-400 transition-colors focus:border-indigo-400 focus:bg-white focus:outline-none disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoadingUrl || !urlInput.trim()}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 shadow-2xs transition-colors hover:border-stone-300 hover:bg-stone-50 active:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isLoadingUrl ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                    ) : null}
+                    <span>開く</span>
+                  </button>
+                </form>
+
+                <p className="mt-2 text-[11px] leading-relaxed text-stone-400">
+                  arXiv の abs / pdf URL はそのまま読み込めます（ACM DL 等は CORS
+                  制限により保存後にドロップ）。
+                </p>
+
+                <div className="mt-3 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={isLoadingUrl}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onLoadUrl(SAMPLE_PAPER.pdfUrl);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/90 bg-indigo-50/70 px-3 py-1.5 text-[11px] font-medium text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100/70 active:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isLoadingUrl ? (
+                      <Loader2 className="h-3 w-3 animate-spin text-indigo-600" />
+                    ) : (
+                      <BookOpen className="h-3 w-3 text-indigo-600" />
+                    )}
+                    <span>サンプル論文で試す（C-AAE / arXiv:2507.18072）</span>
+                  </button>
+                </div>
+
+                {urlError && (
+                  <div
+                    role="alert"
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-3 rounded-lg border border-rose-200 bg-rose-50/90 px-3 py-2.5 text-xs text-rose-800"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
+                        <div className="min-w-0 space-y-1.5">
+                          <p className="leading-relaxed">{urlError.message}</p>
+                          {urlError.resolvedUrl && (
+                            <a
+                              href={urlError.resolvedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 font-medium text-rose-700 underline decoration-rose-300 underline-offset-2 hover:text-rose-900"
+                            >
+                              <span>PDF を新しいタブで開く</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      {onClearUrlError && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onClearUrlError();
+                          }}
+                          className="shrink-0 rounded p-0.5 text-rose-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
+                          aria-label="エラーを閉じる"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <ol className="mt-7 space-y-2.5 rounded-xl bg-stone-50/90 p-4 text-left text-xs text-stone-600 ring-1 ring-stone-200/70">
               <li className="flex items-start gap-2.5">

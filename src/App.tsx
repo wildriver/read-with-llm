@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { ChatPane } from './components/ChatPane';
 import { HeaderBar } from './components/HeaderBar';
@@ -19,6 +19,26 @@ export const App: React.FC = () => {
 
   const llmSettings = useLlmSettings();
   const pdf = usePdfDocument();
+  const initialUrlHandledRef = useRef(false);
+  const { loadFromUrl } = pdf;
+
+  useEffect(() => {
+    if (initialUrlHandledRef.current) return;
+    const param = new URLSearchParams(window.location.search).get('url')?.trim();
+    if (!param) {
+      initialUrlHandledRef.current = true;
+      return;
+    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || initialUrlHandledRef.current) return;
+      initialUrlHandledRef.current = true;
+      void loadFromUrl(param);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadFromUrl]);
 
   const rag = useRagIndex({
     documentId: pdf.documentId,
@@ -86,6 +106,10 @@ export const App: React.FC = () => {
             isDiscovering={llmSettings.isDiscovering}
             webLlmStatus={llmSettings.webLlmStatus}
             onSelectFile={(file) => void pdf.loadPdfFile(file)}
+            onLoadUrl={(url) => void pdf.loadFromUrl(url)}
+            isLoadingUrl={pdf.isLoadingUrl}
+            urlError={pdf.urlError}
+            onClearUrlError={pdf.clearUrlError}
             onToggleAutoExplain={handleToggleAutoExplain}
             onOpenSettings={() => setSettingsOpen(true)}
             onJumpToPage={pdf.goToPage}
@@ -108,6 +132,10 @@ export const App: React.FC = () => {
             jumpTarget={pdf.jumpTarget}
             autoExplain={llmSettings.settings.autoExplain}
             onSelectFile={(file) => void pdf.loadPdfFile(file)}
+            onLoadUrl={(url) => void pdf.loadFromUrl(url)}
+            isLoadingUrl={pdf.isLoadingUrl}
+            urlError={pdf.urlError}
+            onClearUrlError={pdf.clearUrlError}
             onCurrentPageChange={pdf.setCurrentPage}
             onGoToPage={pdf.goToPage}
             onZoomIn={pdf.zoomIn}

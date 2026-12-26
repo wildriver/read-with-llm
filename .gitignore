@@ -4,3 +4,5 @@ dist-server/
 public/pdfjs/
 .DS_Store
 *.local
+docs/promo/*.mp4
+docs/promo/*.webm

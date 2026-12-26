@@ -15,11 +15,14 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 export { TextLayer };
 export type { PDFDocumentProxy, PDFPageProxy, PageViewport };
 
+const rawBaseUrl = import.meta.env?.BASE_URL || '/';
+const BASE_URL = rawBaseUrl.endsWith('/') ? rawBaseUrl : `${rawBaseUrl}/`;
+
 export const PDF_OFFLINE_ASSETS = {
-  cMapUrl: '/pdfjs/cmaps/',
+  cMapUrl: `${BASE_URL}pdfjs/cmaps/`,
   cMapPacked: true,
-  standardFontDataUrl: '/pdfjs/standard_fonts/',
-  wasmUrl: '/pdfjs/wasm/',
+  standardFontDataUrl: `${BASE_URL}pdfjs/standard_fonts/`,
+  wasmUrl: `${BASE_URL}pdfjs/wasm/`,
 } as const;
 
 /**

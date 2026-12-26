@@ -1,13 +1,19 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
+  BookOpen,
   BookOpenText,
   Cpu,
+  ExternalLink,
   FileUp,
+  Link2,
   Loader2,
   PauseCircle,
   Sparkles,
+  X,
 } from 'lucide-react';
+import { SAMPLE_PAPER } from '../lib/pdf/urlLoader';
 import type {
   EndpointInfo,
   IndexProgress,
@@ -29,6 +35,10 @@ export interface HeaderBarProps {
   onToggleAutoExplain: (enabled: boolean) => void;
   onOpenSettings: () => void;
   onJumpToPage?: (page: number) => void;
+  onLoadUrl?: (url: string) => void;
+  isLoadingUrl?: boolean;
+  urlError?: { message: string; resolvedUrl?: string } | null;
+  onClearUrlError?: () => void;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -44,9 +54,88 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onToggleAutoExplain,
   onOpenSettings,
   onJumpToPage,
+  onLoadUrl,
+  isLoadingUrl = false,
+  urlError = null,
+  onClearUrlError,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const urlPopoverRef = useRef<HTMLDivElement | null>(null);
+  const urlInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingUrlLoadRef = useRef(false);
+  const prevLoadingUrlRef = useRef(false);
+  const prevFileNameRef = useRef(fileName);
+
   const [lowTextPopoverOpen, setLowTextPopoverOpen] = useState(false);
+  const [urlPopoverOpen, setUrlPopoverOpen] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
+
+  // Focus URL input when popover opens
+  useEffect(() => {
+    if (urlPopoverOpen) {
+      window.setTimeout(() => urlInputRef.current?.focus(), 0);
+    }
+  }, [urlPopoverOpen]);
+
+  // Close URL popover on Escape or outside click
+  useEffect(() => {
+    if (!urlPopoverOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setUrlPopoverOpen(false);
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (
+        urlPopoverRef.current &&
+        !urlPopoverRef.current.contains(e.target as Node)
+      ) {
+        setUrlPopoverOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('mousedown', handleMouseDown);
+    };
+  }, [urlPopoverOpen]);
+
+  // Close URL popover automatically after a successful load
+  useEffect(() => {
+    const finishedLoading = prevLoadingUrlRef.current && !isLoadingUrl;
+    const fileChanged = prevFileNameRef.current !== fileName && Boolean(fileName);
+
+    if (urlPopoverOpen && pendingUrlLoadRef.current) {
+      if (urlError) {
+        pendingUrlLoadRef.current = false;
+      } else if (finishedLoading || (!isLoadingUrl && fileChanged)) {
+        pendingUrlLoadRef.current = false;
+        setUrlPopoverOpen(false);
+        setUrlInput('');
+      }
+    }
+
+    prevLoadingUrlRef.current = isLoadingUrl;
+    prevFileNameRef.current = fileName;
+  }, [isLoadingUrl, urlError, fileName, urlPopoverOpen]);
+
+  const handleUrlSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = urlInput.trim();
+    if (!trimmed || isLoadingUrl || !onLoadUrl) return;
+    pendingUrlLoadRef.current = true;
+    onLoadUrl(trimmed);
+  };
+
+  const handleLoadSample = () => {
+    if (isLoadingUrl || !onLoadUrl) return;
+    pendingUrlLoadRef.current = true;
+    onLoadUrl(SAMPLE_PAPER.pdfUrl);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -211,6 +300,128 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <FileUp className="h-3.5 w-3.5 text-stone-500" />
           <span>PDFを開く</span>
         </button>
+
+        {onLoadUrl && (
+          <div ref={urlPopoverRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setUrlPopoverOpen((v) => !v)}
+              aria-expanded={urlPopoverOpen}
+              aria-haspopup="dialog"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium shadow-2xs transition-colors ${
+                urlPopoverOpen
+                  ? 'border-indigo-300 bg-indigo-50/70 text-indigo-800'
+                  : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 active:bg-stone-100'
+              }`}
+              title="URLからPDFを読み込む"
+            >
+              {isLoadingUrl ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5 text-stone-500" />
+              )}
+              <span>URLから開く</span>
+            </button>
+
+            {urlPopoverOpen && (
+              <div
+                role="dialog"
+                aria-label="URLからPDFを読み込む"
+                className="absolute left-0 top-full z-50 mt-1.5 w-80 rounded-xl border border-stone-200 bg-white p-3.5 shadow-lg sm:w-96"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-stone-800">
+                    URLからPDFを読み込む
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setUrlPopoverOpen(false)}
+                    className="rounded p-0.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
+                    aria-label="閉じる"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleUrlSubmit} className="flex items-center gap-1.5">
+                  <input
+                    ref={urlInputRef}
+                    type="text"
+                    inputMode="url"
+                    value={urlInput}
+                    onChange={(e) => setUrlInput(e.target.value)}
+                    disabled={isLoadingUrl}
+                    placeholder="https://arxiv.org/abs/... または PDF URL"
+                    aria-label="PDF URL"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 text-xs text-stone-800 placeholder:text-stone-400 transition-colors focus:border-indigo-400 focus:bg-white focus:outline-none disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoadingUrl || !urlInput.trim()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-stone-800 active:bg-stone-950 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isLoadingUrl ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    <span>開く</span>
+                  </button>
+                </form>
+
+                <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-stone-400">サンプル論文:</span>
+                  <button
+                    type="button"
+                    disabled={isLoadingUrl}
+                    onClick={handleLoadSample}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-indigo-700 transition-colors hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <BookOpen className="h-3 w-3" />
+                    <span>C-AAE (arXiv:2507.18072)</span>
+                  </button>
+                </div>
+
+                {urlError && (
+                  <div
+                    role="alert"
+                    className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50/90 px-2.5 py-2 text-xs text-rose-800"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-1.5">
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
+                        <div className="min-w-0 space-y-1">
+                          <p className="leading-relaxed">{urlError.message}</p>
+                          {urlError.resolvedUrl && (
+                            <a
+                              href={urlError.resolvedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-rose-700 underline decoration-rose-300 underline-offset-2 hover:text-rose-900"
+                            >
+                              <span>新しいタブで開く</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      {onClearUrlError && (
+                        <button
+                          type="button"
+                          onClick={onClearUrlError}
+                          className="shrink-0 rounded p-0.5 text-rose-400 transition-colors hover:bg-rose-100 hover:text-rose-600"
+                          aria-label="エラーを閉じる"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {fileName && (
           <div
