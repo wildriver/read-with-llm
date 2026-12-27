@@ -31,6 +31,7 @@ export interface JumpTarget {
 
 export interface UsePdfDocumentResult {
   documentId: string | null;
+  sourceUrl: string;
   fileName: string;
   fileSize: number;
   pdfDoc: PDFDocumentProxy | null;
@@ -75,6 +76,7 @@ function clampZoom(z: number): number {
 
 export function usePdfDocument(): UsePdfDocumentResult {
   const [documentId, setDocumentId] = useState<string | null>(null);
+  const [sourceUrl,setSourceUrl] = useState('');
   const [fileName, setFileName] = useState('');
   const [fileSize, setFileSize] = useState(0);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
@@ -120,6 +122,7 @@ export function usePdfDocument(): UsePdfDocumentResult {
       nextFileName: string,
       nextFileSize?: number,
       existingGen?: number,
+      source = '',
     ): Promise<void> => {
       const gen = existingGen ?? ++loadGenRef.current;
       const effectiveSize = nextFileSize ?? bytes.byteLength;
@@ -144,6 +147,7 @@ export function usePdfDocument(): UsePdfDocumentResult {
         }
 
         setDocumentId(sha256);
+        setSourceUrl(source);
         setFileName(nextFileName);
         setFileSize(effectiveSize);
         setPdfDoc(nextDoc);
@@ -242,7 +246,7 @@ export function usePdfDocument(): UsePdfDocumentResult {
         if (controller.signal.aborted || urlAbortRef.current !== controller) {
           return;
         }
-        await loadBytes(result.bytes, result.fileName, result.bytes.byteLength);
+        await loadBytes(result.bytes, result.fileName, result.bytes.byteLength, undefined, result.resolvedUrl);
       } catch (err) {
         if (
           controller.signal.aborted ||
@@ -362,6 +366,7 @@ export function usePdfDocument(): UsePdfDocumentResult {
 
   return {
     documentId,
+    sourceUrl,
     fileName,
     fileSize,
     pdfDoc,

@@ -22,6 +22,7 @@ import type {
 } from '../types';
 
 export interface HeaderBarProps {
+  share: React.ReactNode;
   fileName: string;
   pageCount: number;
   progress: IndexProgress;
@@ -41,6 +42,7 @@ export interface HeaderBarProps {
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
+  share,
   fileName,
   pageCount,
   progress,
@@ -538,6 +540,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
         </label>
 
+        {share}
         {/* Local LLM Model & Settings Button */}
         <button
           type="button"

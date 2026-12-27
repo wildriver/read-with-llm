@@ -18,7 +18,7 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-059669?style=flat-square" alt="License: MIT" />
   </a>
-  <img src="https://img.shields.io/badge/Tests-284_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 284 passed" />
+  <img src="https://img.shields.io/badge/Tests-288_passed-10b981?style=flat-square&logo=vitest&logoColor=white" alt="Tests: 288 passed" />
   <img src="https://img.shields.io/badge/Transformers.js_v4-WebGPU_VLM-06b6d4?style=flat-square" alt="Transformers.js v4 / WebGPU VLM" />
   <a href="https://chromewebstore.google.com/detail/kbkjohlkhgipdkjpbkpaiolkkeheaokb">
     <img src="https://img.shields.io/badge/Chrome-MV3_Launcher-f59e0b?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
@@ -132,6 +132,18 @@
 | **Markdown / 数式 / 思考表示** | GFM Markdown と LaTeX 数式（KaTeX）に対応。Qwen3 等の `<think>` / `reasoning_content` は折りたたみ表示 |
 | **ローカル永続化** | PDF の SHA-256 をキーに、チャンク・埋め込みベクトル・会話スレッドをブラウザ内 IndexedDB へ保存 |
 
+## 議論を共有する
+
+ヘッダーの「共有」から、開いているPDFの会話をまとめて渡せます。
+
+- **全会話のリンク**　質問と回答、選択した原文、マーカーの座標を圧縮し、URLの `#` 以降に格納します。
+- **AI要約リンク**　選択中のブラウザ内モデルまたはローカルLLMで会話を要約します。内容を確認してからリンクをコピーしてください。選択した原文は残ります。
+- **共有ファイル**　長い会話は `.rwl` で保存し、相手に同じPDFを開いて「共有」から読み込んでもらいます。上限はリンクが32,000文字、ファイルは圧縮前16 MiBです。送信先によっては短いリンクでも途中で切れることがあります。
+
+公開URLから開いたPDFは、リンクを受け取った側で取得します。手元のPDFは別途渡してください。PDF本体や切り抜き画像は含みません。同じPDFかを照合し、取り込みを選ぶと画像を復元し、文書全体の会話には追記、選択箇所には新しいスレッドを作成します。引用ページはテキストで残ります。
+
+**リンクとファイルは暗号化されません。** 入手した人は内容を読めます。共有前に原文、会話、PDFのURLに機密情報がないか確認してください。
+
 ## アーキテクチャ
 
 ```mermaid
@@ -231,7 +243,7 @@ npm start
 
 ```bash
 npm run typecheck    # クライアント + サーバの TypeScript 型チェック
-npm test             # Vitest 単体テスト（11 ファイル / 284 テスト）
+npm test             # Vitest 単体テスト（12 ファイル / 288 テスト）
 npm run build:pages  # GitHub Pages 向け静的ビルド
 npm run build        # PDF.js アセット配置 + Vite ビルド + サーバビルド
 ```

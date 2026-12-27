@@ -1,3 +1,4 @@
+import { SharePanel } from './components/SharePanel';
 import { discussionPages } from './lib/pdf/discussions';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
@@ -142,6 +143,8 @@ export const App: React.FC = () => {
         chatBadgeCount={chat.selectionThreads.length}
         header={
           <HeaderBar
+            share={<SharePanel pdf={pdf} chat={chat} settings={llmSettings.settings}
+              onImported={() => setMobileTab('chat')} />}
             fileName={pdf.fileName}
             pageCount={pdf.pageCount}
             progress={rag.progress}

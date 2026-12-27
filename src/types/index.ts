@@ -208,6 +208,7 @@ export interface LlmSettings {
 }
 
 export interface ChatRequest {
+  purpose?: 'share-summary';
   endpointId: EndpointId;
   modelId: string;
   contextLength?: number;

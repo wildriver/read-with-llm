@@ -43,6 +43,8 @@ export interface UseLlmChatParams {
 }
 
 export interface UseLlmChatResult {
+  ready: boolean;
+  importThreads: (incoming: Thread[]) => Promise<void>;
   threads: Thread[];
   activeThread: Thread | null;
   documentThread: Thread | null;
@@ -129,6 +131,7 @@ export function useLlmChat({
   isPausedRef,
   onModelPossiblyLoaded,
 }: UseLlmChatParams): UseLlmChatResult {
+  const [readyId,setReadyId] = useState<string | null>(null);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -177,6 +180,7 @@ export function useLlmChat({
     setLastError(null);
     setComposerDraft('');
 
+    setReadyId(null);
     const gen = ++loadGenRef.current;
 
     if (!documentId) {
@@ -230,6 +234,8 @@ export function useLlmChat({
         threadsRef.current = [defaultDocThread];
         setThreads([defaultDocThread]);
         setActiveThreadId(defaultDocThread.id);
+      }).finally(() => {
+        if (gen === loadGenRef.current) setReadyId(documentId);
       });
   }, [documentId, abortActiveRun]);
 
@@ -732,6 +738,23 @@ export function useLlmChat({
   );
 
   return {
+    ready: !!documentId && readyId === documentId,
+    importThreads: async incoming => {
+      if (!documentId || documentId !== documentIdRef.current || readyId !== documentId ||
+          activeRunRef.current || incoming.some(t=>t.documentId!==documentId)) throw Error('PDFを確認してください。');
+      const current = threadsRef.current;
+      const doc = current.find(t=>t.scope.kind==='document')!;
+      const sharedDoc = incoming.find(t=>t.scope.kind==='document');
+      const merged = sharedDoc ? {...doc, updatedAt:Date.now(), messages:[
+        ...doc.messages, ...sharedDoc.messages.map((m,i)=>i?m:{...m,content:'【共有された議論】\n'+m.content})
+      ]} : doc;
+      const additions = incoming.filter(t=>t.scope.kind!=='document');
+      const next = [merged,...additions,...current.filter(t=>t!==doc)];
+      threadsRef.current = next;
+      setThreads(next);
+      setActiveThreadId(sharedDoc ? merged.id : additions[0]!.id);
+      await Promise.all([...additions,...(sharedDoc?[merged]:[])].map(saveThread));
+    },
     threads,
     activeThread,
     documentThread,
