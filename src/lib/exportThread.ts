@@ -10,6 +10,12 @@ function threadSection(thread: Thread) {
     parts.push(`![選択範囲（p.${scope.page}）](${scope.imageDataUrl})`);
   }
 
+  parts.push(messageMarkdown(thread));
+  return parts.join('\n\n');
+}
+
+export function messageMarkdown(thread: Thread) {
+  const parts: string[] = [];
   for (const message of thread.messages) {
     const user = message.role === 'user';
     parts.push(user ? '### 質問' : '### AIの回答');

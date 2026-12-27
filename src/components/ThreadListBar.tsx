@@ -11,6 +11,8 @@ import {
 import type { Thread } from '../types';
 
 export interface ThreadListBarProps {
+  exportPdf: () => void;
+  exporting: boolean;
   fileName: string;
   activeThread: Thread | null;
   documentThread: Thread | null;
@@ -21,7 +23,7 @@ export interface ThreadListBarProps {
 }
 
 export const ThreadListBar: React.FC<ThreadListBarProps> = ({
-  fileName,
+  exportPdf, exporting, fileName,
   activeThread,
   documentThread,
   selectionThreads,
@@ -210,8 +212,8 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
         }}
       >
         <summary
-          title="会話をMarkdown形式で保存"
-          aria-label="会話をMarkdown形式で保存"
+          title="会話と注釈付きPDFを保存"
+          aria-label="会話と注釈付きPDFを保存"
           className="cursor-pointer list-none rounded-lg p-2 text-stone-600 hover:bg-stone-100 [&::-webkit-details-marker]:hidden"
         >
           <Download className="h-4 w-4" />
@@ -233,6 +235,15 @@ export const ThreadListBar: React.FC<ThreadListBarProps> = ({
             onClick={() => activeThread && save([activeThread], activeThread.title)}
           >
             今の会話のみ
+          </button>
+          <button type="button"
+            className="mt-1 w-full border-t border-stone-200 px-3 py-2 text-left hover:bg-stone-100 disabled:opacity-40"
+            disabled={exporting || !conversations.length || conversations.some(streaming)}
+            onClick={() => {
+              if (exportRef.current) exportRef.current.open = false;
+              exportPdf();
+            }}>
+            {exporting ? 'PDFを作成中…' : '注釈付きPDFを保存（全会話）'}
           </button>
         </div>
       </details>

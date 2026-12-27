@@ -1,3 +1,4 @@
+import { discussionPages } from './lib/pdf/discussions';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { ChatPane } from './components/ChatPane';
@@ -62,6 +63,37 @@ export const App: React.FC = () => {
     isPausedRef: isEmbeddingPausedRef,
     onModelPossiblyLoaded: () => void llmSettings.refreshModels(),
   });
+
+  const [exporting, setExporting] = useState(false);
+  const marks = React.useMemo(() => discussionPages(
+    chat.selectionThreads.filter(t => t.documentId === pdf.documentId)
+  ), [chat.selectionThreads, pdf.documentId]);
+  const openDiscussion = useCallback((ids: string[]) => {
+    const current = ids.indexOf(chat.activeThread?.id ?? '');
+    chat.switchThread(ids[(current + 1) % ids.length]!);
+    setMobileTab('chat');
+  }, [chat.switchThread, chat.activeThread?.id]);
+
+  const exportPdf = async () => {
+    if (!pdf.pdfDoc || exporting) return;
+    const threads = [...chat.selectionThreads, ...(chat.documentThread ? [chat.documentThread] : [])]
+      .filter(t => t.documentId === pdf.documentId && t.messages.length);
+    if (!threads.length) return;
+    setExporting(true);
+    try {
+      const { annotate } = await import('./lib/pdf/annotate');
+      const data = await annotate(await pdf.pdfDoc.getData(), threads);
+      const link = document.createElement('a');
+      link.download = (pdf.fileName || 'PDF').replace(/\.pdf$/i, '') + '-注釈付き.pdf';
+      link.href = URL.createObjectURL(new Blob([new Uint8Array(data)], { type: 'application/pdf' }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } catch {
+      window.alert('注釈付きPDFを保存できませんでした。暗号化されたPDFには対応していません。会話はMarkdownでも保存できます。');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const handleExplainSelection = useCallback(
     (selection: SelectionPayload) => {
@@ -130,6 +162,8 @@ export const App: React.FC = () => {
         }
         leftPane={
           <PdfPane
+            marks={marks}
+            openDiscussion={openDiscussion}
             pdfDoc={pdf.pdfDoc}
             pageCount={pdf.pageCount}
             isLoading={pdf.isLoading}
@@ -166,6 +200,8 @@ export const App: React.FC = () => {
         }
         rightPane={
           <ChatPane
+            exportPdf={exportPdf}
+            exporting={exporting}
             fileName={pdf.fileName ?? ""}
             hasDocument={Boolean(pdf.documentId)}
             activeThread={chat.activeThread}

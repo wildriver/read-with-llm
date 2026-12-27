@@ -1,3 +1,4 @@
+import type { Mark } from '../lib/pdf/discussions';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -42,6 +43,8 @@ import { PdfPageView } from './PdfPageView';
 import { SelectionPopover } from './SelectionPopover';
 
 export interface PdfPaneProps {
+  marks: Map<number, Mark[]>;
+  openDiscussion: (ids: string[]) => void;
   pdfDoc: PDFDocumentProxy | null;
   pageCount: number;
   isLoading: boolean;
@@ -101,7 +104,7 @@ const DEFAULT_PAGE_DIMS: PageDimensions = {
 };
 
 export const PdfPane: React.FC<PdfPaneProps> = ({
-  pdfDoc,
+  marks, openDiscussion, pdfDoc,
   pageCount,
   isLoading,
   error,
@@ -1095,6 +1098,8 @@ export const PdfPane: React.FC<PdfPaneProps> = ({
 
               return (
                 <PdfPageView
+                  marks={marks.get(pageNum)}
+                  openDiscussion={openDiscussion}
                   key={pageNum}
                   pdfDoc={pdfDoc}
                   pageNumber={pageNum}

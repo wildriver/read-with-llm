@@ -23,6 +23,8 @@ import { ThreadListBar } from './ThreadListBar';
 
 export interface ChatPaneProps {
   hasDocument: boolean;
+  exportPdf: () => void;
+  exporting: boolean;
   fileName: string;
   activeThread: Thread | null;
   documentThread: Thread | null;
@@ -69,7 +71,7 @@ const DOCUMENT_STARTER_PROMPTS = [
 
 export const ChatPane: React.FC<ChatPaneProps> = ({
   hasDocument,
-  fileName,
+  exportPdf, exporting, fileName,
   activeThread,
   documentThread,
   selectionThreads,
@@ -289,6 +291,8 @@ export const ChatPane: React.FC<ChatPaneProps> = ({
   return (
     <div className="flex h-full min-h-0 flex-col bg-stone-50/95">
       <ThreadListBar
+        exporting={exporting}
+        exportPdf={exportPdf}
         fileName={fileName}
         activeThread={activeThread}
         documentThread={documentThread}

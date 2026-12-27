@@ -1,3 +1,4 @@
+import type { Mark } from '../lib/pdf/discussions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { RenderTask } from 'pdfjs-dist';
 import {
@@ -12,6 +13,8 @@ import type { ActiveHighlight, RotationDegrees } from '../hooks/usePdfDocument';
 import type { PdfRect } from '../types';
 
 export interface PdfPageViewProps {
+  marks: Mark[] | undefined;
+  openDiscussion: (ids: string[]) => void;
   pdfDoc: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
@@ -39,7 +42,7 @@ export interface PdfPageViewProps {
 
 export const PdfPageView: React.FC<PdfPageViewProps> = React.memo(
   ({
-    pdfDoc,
+    marks, openDiscussion, pdfDoc,
     pageNumber,
     scale,
     rotation,
@@ -208,6 +211,10 @@ export const PdfPageView: React.FC<PdfPageViewProps> = React.memo(
       return highlight.rects.map((rect) => pdfRectToViewportBox(rect, viewport));
     }, [highlight, viewport]);
 
+    const boxes = useMemo(() => viewport && shouldRender ? marks?.flatMap(({thread, rects}) =>
+      rects.map(rect => ({ thread, box: pdfRectToViewportBox(rect, viewport) }))) ?? [] : [],
+      [marks, viewport, shouldRender]);
+
     const userUnit = viewport?.userUnit ?? 1;
     const totalScaleFactor = (viewport?.scale ?? scale) * userUnit;
 
@@ -302,6 +309,14 @@ export const PdfPageView: React.FC<PdfPageViewProps> = React.memo(
         ref={setRefs}
         data-page-number={pageNumber}
         style={cssVars}
+        onClick={e => {
+          if (regionMode || e.altKey || !window.getSelection()?.isCollapsed) return;
+          const bounds = e.currentTarget.getBoundingClientRect();
+          const x = e.clientX - bounds.left, y = e.clientY - bounds.top;
+          const hits = boxes.filter(({box: b}) => x >= b.left && x <= b.left+b.width &&
+            y >= b.top && y <= b.top+b.height);
+          if (hits.length) openDiscussion([...new Set(hits.map(hit => hit.thread.id))]);
+        }}
         onPointerDownCapture={handleContainerPointerDownCapture}
         onPointerMoveCapture={handleContainerPointerMoveCapture}
         onPointerUpCapture={(e) => finishRegionDrag(e, false)}
@@ -337,6 +352,12 @@ export const PdfPageView: React.FC<PdfPageViewProps> = React.memo(
           </div>
         )}
 
+        {boxes.map(({thread, box}, i) => (
+          <div key={i} style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+            className={thread.scope.kind === 'region'
+              ? 'absolute pointer-events-none z-10 rounded-sm border-2 border-blue-500 bg-blue-400/5'
+              : 'absolute pointer-events-none z-10 rounded-sm bg-yellow-300/40 mix-blend-multiply'} />
+        ))}
         {/* Citation / Jump highlight overlay (rendered beneath text selection interaction via pointer-events-none) */}
         {highlight && highlightBoxes.length > 0 && (
           <div
