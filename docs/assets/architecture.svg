@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="title">
+  <title id="title">Read with LLM の構成</title>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="960" height="470" rx="20" fill="#f8fafc"/>
+  <g stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrow)">
+    <path d="M301 76H425"/>
+    <path d="M672 126V157H169V193"/>
+    <path d="M480 157V193"/>
+    <path d="M791 157V193"/>
+    <path d="M480 295V355"/>
+    <path d="M672 157H946V327H791V355"/>
+    <path d="M646 403H626"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+    <text x="363" y="62" fill="#475569" font-size="16">?url=…</text>
+    <rect x="37" y="26" width="264" height="100" rx="13" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="169.0" y="69.0" font-size="20" font-weight="700" fill="#1e293b">Chrome 拡張</text>
+    <text x="169.0" y="95.0" font-size="16" font-weight="400" fill="#475569">Launcher · MV3</text>
+    <rect x="428" y="26" width="488" height="100" rx="13" fill="#3730a3" stroke="#3730a3"/>
+    <text x="672.0" y="69.0" font-size="20" font-weight="700" fill="#ffffff">Read with LLM</text>
+    <text x="672.0" y="95.0" font-size="16" font-weight="400" fill="#ffffff">React 19 + PDF.js v5</text>
+    <rect x="24" y="196" width="290" height="99" rx="13" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="169.0" y="238.5" font-size="20" font-weight="700" fill="#1e293b">IndexedDB</text>
+    <text x="169.0" y="264.5" font-size="16" font-weight="400" fill="#475569">SHA-256 キャッシュ</text>
+    <rect x="335" y="196" width="290" height="99" rx="13" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="480.0" y="238.5" font-size="20" font-weight="700" fill="#1e293b">キーワード検索</text>
+    <text x="480.0" y="264.5" font-size="16" font-weight="400" fill="#475569">BM25 · 日本語バイグラム + 英数</text>
+    <rect x="646" y="196" width="290" height="99" rx="13" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="791.0" y="225.5" font-size="20" font-weight="700" fill="#1e293b">ブラウザ内 AI</text>
+    <text x="791.0" y="251.5" font-size="16" font-weight="400" fill="#475569">Transformers.js v4 · WebGPU</text>
+    <text x="791.0" y="277.5" font-size="16" font-weight="400" fill="#475569">Worker · VLM</text>
+    <rect x="24" y="358" width="601" height="90" rx="13" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="324.5" y="396.0" font-size="20" font-weight="700" fill="#1e293b">ハイブリッド検索</text>
+    <text x="324.5" y="422.0" font-size="16" font-weight="400" fill="#475569">BM25 + Embeddings · RRF</text>
+    <rect x="646" y="358" width="290" height="90" rx="13" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="791.0" y="383.0" font-size="20" font-weight="700" fill="#1e293b">ローカル LLM</text>
+    <text x="791.0" y="409.0" font-size="16" font-weight="400" fill="#475569">LM Studio · Ollama</text>
+    <text x="791.0" y="435.0" font-size="16" font-weight="400" fill="#475569">llama-server · vLLM</text>
+    <text x="831" y="320" text-anchor="start" font-size="15" fill="#475569">127.0.0.1</text>
+  </g>
+</svg>

@@ -146,15 +146,7 @@
 
 ## アーキテクチャ
 
-```mermaid
-flowchart LR
-  Ext["Chrome 拡張ランチャー (MV3)"] -->|"?url=..."| App["Read with LLM (React 19 + PDF.js v5)"]
-  App --> IDB["IndexedDB (SHA-256 キャッシュ)"]
-  App --> BrowserLLM["ブラウザ単体: Transformers.js v4 (WebGPU + Worker / VLM)"]
-  App --> BM25["BM25 全文検索 (日本語バイグラム + 英数)"]
-  App -->|"127.0.0.1 プロキシ"| Server["LM Studio (:1234) / Ollama (:11434) / llama-server (:8080) / vLLM (:8000)"]
-  Server --> Hybrid["ハイブリッド RAG (BM25 + Embedding RRF)"]
-```
+![Read with LLM の構成](docs/assets/architecture.svg)
 
 ## 2 つの実行モード
 

@@ -142,15 +142,7 @@ Links and files contain selected passages even in summary mode. They exclude PDF
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  Ext["Chrome Extension Launcher (MV3)"] -->|"?url=..."| App["Read with LLM (React 19 + PDF.js v5)"]
-  App --> IDB["IndexedDB (SHA-256 cache)"]
-  App --> BrowserLLM["Browser Standalone: Transformers.js v4 (WebGPU + Worker / VLM)"]
-  App --> BM25["BM25 Search (Japanese bigram + alnum)"]
-  App -->|"127.0.0.1 Proxy"| Server["LM Studio (:1234) / Ollama (:11434) / llama-server (:8080) / vLLM (:8000)"]
-  Server --> Hybrid["Hybrid RAG (BM25 + Embedding RRF)"]
-```
+![Read with LLM architecture](docs/assets/architecture-en.svg)
 
 ## Two Execution Modes
 
